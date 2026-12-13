@@ -30,9 +30,10 @@ const { authMiddleware, optionalAuthMiddleware, internalOrAdminMiddleware } = re
  *       409:
  *         description: "Ghế đã có người đặt hoặc đang bị khóa"
  */
-// Admin Dashboard: danh sách đặt vé và 5 đơn gần nhất
+// Admin Dashboard: danh sách đặt vé, 5 đơn gần nhất và hoàn tiền hàng loạt theo chuyến đã hủy
 router.get('/admin/bookings', authMiddleware, roleMiddleware('ADMIN'), adminBookingController.getAdminBookings);
 router.get('/admin/bookings/recent', authMiddleware, roleMiddleware('ADMIN'), adminBookingController.getRecentAdminBookings);
+router.post('/admin/trips/:tripId/cancel-all', authMiddleware, roleMiddleware('ADMIN'), bookingController.cancelTripBookingsBulk);
 
 router.post('/hold-seats', bookingController.holdSeats);
 

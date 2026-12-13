@@ -172,6 +172,7 @@ export default function AdminDashboard({
 
   const [bookings, setBookings] = useState([]);
   const [cancellingBookingId, setCancellingBookingId] = useState(null);
+  const [bulkRefundingTripId, setBulkRefundingTripId] = useState(null);
   const [query, setQuery] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState("ALL");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -781,6 +782,7 @@ export default function AdminDashboard({
             date: formattedDate,
             email: b.customerEmail || "",
             userId: b.userId ?? null,
+            tripId: Number(b.tripId || b.trip_id || 0),
             // Trạng thái chuyến của đơn: dùng để hiện nút hủy & hoàn tiền khi chuyến đã bị hủy
             tripStatus: String(b.tripStatus || "").toUpperCase(),
           };
@@ -1608,6 +1610,67 @@ export default function AdminDashboard({
       setNotice(error.message || "Không thể kết nối đến máy chủ.");
     } finally {
       setCancellingBookingId(null);
+    }
+  };
+
+  // Hủy & hoàn tiền hàng loạt toàn bộ đơn còn hiệu lực của 1 chuyến xe đã bị hủy
+  const bulkRefundCancelledTrip = async (tripId, tripLabel, activeCount) => {
+    if (!authToken) {
+      setNotice("Không tìm thấy token. Vui lòng đăng nhập lại.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `Hủy & hoàn tiền hàng loạt toàn bộ ${activeCount} đơn còn lại của chuyến #${tripId}${tripLabel ? ` (${tripLabel})` : ""}?\n\n` +
+          "Hệ thống sẽ tự động:\n" +
+          "• Hủy tất cả đơn PENDING / CONFIRMED và giải phóng ghế.\n" +
+          "• Hoàn 100% tiền giao dịch đã thanh toán & thu hồi điểm đã cộng.\n" +
+          "• Gửi email thông báo hoàn tiền cho từng hành khách.",
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setBulkRefundingTripId(tripId);
+      setNotice("");
+
+      const response = await fetch(
+        `${API_GATEWAY}/api/bookings/admin/trips/${tripId}/cancel-all`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${authToken}`,
+            "Content-Type": "application/json",
+          },
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.success === false) {
+        throw new Error(data.message || "Không thể hoàn tiền hàng loạt cho chuyến xe này.");
+      }
+
+      const cancelledIds = new Set(data.data?.cancelled_booking_ids || []);
+      if (cancelledIds.size > 0) {
+        setBookings((list) =>
+          list.map((item) =>
+            cancelledIds.has(item.id) ? { ...item, status: "CANCELLED" } : item,
+          ),
+        );
+      }
+
+      const warnings = data.data?.warnings || [];
+      const warningCodes = warnings.map((w) => `${w.booking_code}: ${w.error}`).join("; ");
+      setNotice(
+        warnings.length > 0
+          ? `${data.message} (${warningCodes})`
+          : data.message || `Đã hủy & hoàn tiền hàng loạt cho chuyến #${tripId}.`,
+      );
+    } catch (error) {
+      console.error("Bulk refund trip error:", error);
+      setNotice(error.message || "Không thể kết nối đến máy chủ.");
+    } finally {
+      setBulkRefundingTripId(null);
     }
   };
 
@@ -2751,22 +2814,42 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                           <StatusBadge value={t.status} />
                         </td>
                         <td className="px-5 py-4">
-                          <select
-                            value={t.status}
-                            disabled={updatingTripId === t.id}
-                            onChange={(e) => updateTrip(t.id, e.target.value)}
-                            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs disabled:cursor-wait disabled:opacity-50"
-                          >
-                            <option value="SCHEDULED">SCHEDULED</option>
-                            <option value="DEPARTED">DEPARTED</option>
-                            <option value="COMPLETED">COMPLETED</option>
-                            <option value="CANCELLED">CANCELLED</option>
-                          </select>
-                          {updatingTripId === t.id && (
-                            <p className="mt-1 text-xs text-slate-400">
-                              Đang cập nhật...
-                            </p>
-                          )}
+                          <div className="flex flex-col items-start gap-1.5">
+                            <select
+                              value={t.status}
+                              disabled={updatingTripId === t.id || bulkRefundingTripId === t.id}
+                              onChange={(e) => updateTrip(t.id, e.target.value)}
+                              className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs disabled:cursor-wait disabled:opacity-50"
+                            >
+                              <option value="SCHEDULED">SCHEDULED</option>
+                              <option value="DEPARTED">DEPARTED</option>
+                              <option value="COMPLETED">COMPLETED</option>
+                              <option value="CANCELLED">CANCELLED</option>
+                            </select>
+                            {t.status === "CANCELLED" && (() => {
+                              const pendingRefundCount = bookings.filter(
+                                (b) => b.tripId === t.id && b.status !== "CANCELLED",
+                              ).length;
+                              if (!pendingRefundCount) return null;
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={bulkRefundingTripId === t.id}
+                                  onClick={() => bulkRefundCancelledTrip(t.id, t.route, pendingRefundCount)}
+                                  className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-wait disabled:opacity-60"
+                                >
+                                  {bulkRefundingTripId === t.id
+                                    ? "Đang hoàn tiền..."
+                                    : `Hoàn tất cả vé (${pendingRefundCount})`}
+                                </button>
+                              );
+                            })()}
+                            {updatingTripId === t.id && (
+                              <p className="text-xs text-slate-400">
+                                Đang cập nhật...
+                              </p>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -2778,7 +2861,42 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
 
           {/* QUẢN LÝ ĐẶT VÉ */}
           {active === "bookings" && (
-            <TableWrap>
+            <>
+              {(() => {
+                const cancelledTripsMap = new Map();
+                for (const b of bookings) {
+                  if (b.tripStatus === "CANCELLED" && b.status !== "CANCELLED" && b.tripId > 0) {
+                    const existing = cancelledTripsMap.get(b.tripId) || { tripId: b.tripId, trip: b.trip, count: 0 };
+                    existing.count += 1;
+                    cancelledTripsMap.set(b.tripId, existing);
+                  }
+                }
+                const cancelledGroups = Array.from(cancelledTripsMap.values());
+                if (!cancelledGroups.length) return null;
+                return (
+                  <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50/90 p-4">
+                    <p className="text-sm font-bold text-rose-800">
+                      Có chuyến xe đã bị hủy nhưng vẫn còn đơn vé chưa hoàn tiền:
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      {cancelledGroups.map((g) => (
+                        <button
+                          key={g.tripId}
+                          type="button"
+                          disabled={bulkRefundingTripId === g.tripId}
+                          onClick={() => bulkRefundCancelledTrip(g.tripId, g.trip, g.count)}
+                          className="rounded-xl border border-rose-300 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 shadow-xs hover:bg-rose-100 disabled:cursor-wait disabled:opacity-60"
+                        >
+                          {bulkRefundingTripId === g.tripId
+                            ? `Đang xử lý chuyến #${g.tripId}...`
+                            : `Chuyến #${g.tripId} (${g.trip}) — Hủy & hoàn tất cả (${g.count} đơn)`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+              <TableWrap>
               <table className="w-full min-w-[900px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                   <tr>
@@ -2887,7 +3005,8 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                   )}
                 </tbody>
               </table>
-            </TableWrap>
+              </TableWrap>
+            </>
           )}
 
           {/* QUẢN LÝ THANH TOÁN */}

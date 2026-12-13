@@ -2,7 +2,7 @@ const pool = require('../config/db');
 const bookingQuery = `SELECT b.id, b.booking_code AS bookingCode, b.customer_name AS customerName,
  b.customer_phone AS customerPhone, b.customer_email AS customerEmail, b.total_seats AS totalSeats,
  b.total_amount AS totalAmount, b.status, b.created_at AS createdAt, t.departure_time AS departureTime,
- b.user_id AS userId, t.status AS tripStatus,
+ b.user_id AS userId, b.trip_id AS tripId, t.status AS tripStatus,
  s1.name AS origin, s2.name AS destination, CONCAT_WS(' → ',s1.name,s2.name) AS trip,
  (SELECT GROUP_CONCAT(tk.seat_code ORDER BY tk.seat_code SEPARATOR ', ') FROM tickets tk WHERE tk.booking_id=b.id) AS seats
  FROM bookings b LEFT JOIN trip_db.trips t ON b.trip_id=t.id
