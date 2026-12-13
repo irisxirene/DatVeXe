@@ -4,6 +4,7 @@ const cors = require("cors");
 const swaggerUi = require("swagger-ui-express");
 const swaggerSpec = require("./config/swagger");
 const pool = require("./config/db");
+const { calcTripRewardPoints, postLoyaltyPoints } = require("./utils/loyalty");
 require("dotenv").config();
 
 const bookingRoutes = require("./routes/bookingRoutes");
@@ -180,46 +181,36 @@ async function ensureBookingSchema() {
   }
 }
 
-// Worker tự động cộng điểm hội viên sang user-service ngay sau khi đơn vé hết hạn hoàn vé
+// Worker tự động cộng điểm hội viên sang user-service ngay sau khi đơn vé hết hạn hoàn vé.
+// Bỏ qua đơn thuộc chuyến đã bị nhà xe hủy (CANCELLED): khách sẽ được hoàn tiền nên không được cộng điểm.
 async function settleExpiredRefundPoints() {
-  const userServiceUrl =
-    process.env.USER_SERVICE_URL || "http://localhost:5001";
   try {
     const [eligibleBookings] = await pool.query(
-      `SELECT id, booking_code, user_id, total_amount
-       FROM bookings
-       WHERE status = 'CONFIRMED'
-         AND points_awarded = FALSE
-         AND user_id IS NOT NULL
-         AND refundable_until IS NOT NULL
-         AND refundable_until <= NOW()
+      `SELECT b.id, b.booking_code, b.user_id, b.total_amount
+       FROM bookings b
+       WHERE b.status = 'CONFIRMED'
+         AND b.points_awarded = FALSE
+         AND b.user_id IS NOT NULL
+         AND b.refundable_until IS NOT NULL
+         AND b.refundable_until <= NOW()
+         AND NOT EXISTS (
+           SELECT 1 FROM trip_db.trips t
+           WHERE t.id = b.trip_id AND t.status = 'CANCELLED'
+         )
        LIMIT 20`,
     );
 
     for (const b of eligibleBookings) {
-      // Quy đổi: 3% giá trị đơn (100đ = 1 điểm), tối thiểu 10 điểm
-      const earnedPoints = Math.max(
-        10,
-        Math.round((Number(b.total_amount) * 0.03) / 100),
-      );
+      const earnedPoints = calcTripRewardPoints(b.total_amount);
       try {
-        const resp = await fetch(`${userServiceUrl}/api/users/loyalty-points`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-internal-key":
-              process.env.INTERNAL_SERVICE_KEY ||
-              "EcoBusInternalServiceSecret2026!@",
-          },
-          body: JSON.stringify({
-            user_id: b.user_id,
-            points_change: earnedPoints,
-            action_type: "TRIP_REWARD",
-            description: `Tích lũy điểm hội viên sau khi hết hạn hoàn vé đơn #${b.booking_code}`,
-          }),
+        const result = await postLoyaltyPoints({
+          userId: b.user_id,
+          pointsChange: earnedPoints,
+          actionType: "TRIP_REWARD",
+          description: `Tích lũy điểm hội viên sau khi hết hạn hoàn vé đơn #${b.booking_code}`,
         });
 
-        if (resp.ok) {
+        if (result.ok) {
           await pool.execute(
             "UPDATE bookings SET points_awarded = TRUE WHERE id = ?",
             [b.id],

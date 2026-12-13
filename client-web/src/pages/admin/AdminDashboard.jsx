@@ -171,6 +171,7 @@ export default function AdminDashboard({
   const [paymentsError, setPaymentsError] = useState("");
 
   const [bookings, setBookings] = useState([]);
+  const [cancellingBookingId, setCancellingBookingId] = useState(null);
   const [query, setQuery] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState("ALL");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -778,6 +779,10 @@ export default function AdminDashboard({
             amount: Number(b.totalAmount || 0),
             status: b.status,
             date: formattedDate,
+            email: b.customerEmail || "",
+            userId: b.userId ?? null,
+            // Trạng thái chuyến của đơn: dùng để hiện nút hủy & hoàn tiền khi chuyến đã bị hủy
+            tripStatus: String(b.tripStatus || "").toUpperCase(),
           };
         });
 
@@ -1526,6 +1531,83 @@ export default function AdminDashboard({
       setNotice(error.message || "Không thể kết nối đến máy chủ.");
     } finally {
       setDeletingUserId(null);
+    }
+  };
+
+  // Hủy & hoàn tiền một đơn vé thuộc chuyến đã bị hủy (booking-service bỏ qua hạn 15 phút trong trường hợp này)
+  const cancelBookingOfCancelledTrip = async (booking) => {
+    if (!authToken) {
+      setNotice("Không tìm thấy token. Vui lòng đăng nhập lại.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `Hủy đơn ${booking.code} của khách ${booking.customer || "(không tên)"} và hoàn ${money(booking.amount)}?\n\n` +
+          "Chuyến của đơn này đã bị hủy nên khách được hoàn 100%. Điểm hội viên đã cộng cho đơn (nếu có) sẽ bị thu hồi.",
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setCancellingBookingId(booking.id);
+      setNotice("");
+
+      const response = await fetch(
+        `${API_GATEWAY}/api/bookings/${booking.id}/cancel`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${authToken}`,
+            "Content-Type": "application/json",
+          },
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || data.success === false) {
+        throw new Error(data.message || "Không thể hủy đơn đặt vé.");
+      }
+
+      setBookings((list) =>
+        list.map((item) =>
+          item.id === booking.id ? { ...item, status: "CANCELLED" } : item,
+        ),
+      );
+
+      // Gửi email báo hoàn tiền cho khách (chỉ khi đơn đã thanh toán)
+      const refundAmount = Number(data.data?.refund_amount || 0);
+      if (booking.email && refundAmount > 0) {
+        fetch(`${API_GATEWAY}/api/notifications/refund-notice`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: booking.userId,
+            booking_code: booking.code,
+            customer_name: booking.customer || "Quý khách",
+            customer_email: booking.email,
+            refund_amount: refundAmount,
+            reason: "Nhà xe đã hủy chuyến, vé được hoàn tiền 100%",
+          }),
+        }).catch(() => {});
+      }
+
+      const warnings = [
+        data.data?.refund_error &&
+          `chưa hoàn tiền tự động được (${data.data.refund_error})`,
+        data.data?.points_revoke_error &&
+          `chưa thu hồi được điểm hội viên (${data.data.points_revoke_error})`,
+      ].filter(Boolean);
+      setNotice(
+        warnings.length
+          ? `Đã hủy đơn ${booking.code}, nhưng ${warnings.join(" và ")}. Vui lòng xử lý thủ công.`
+          : `Đã hủy đơn ${booking.code} và hoàn tiền cho khách.`,
+      );
+    } catch (error) {
+      console.error("Cancel booking error:", error);
+      setNotice(error.message || "Không thể kết nối đến máy chủ.");
+    } finally {
+      setCancellingBookingId(null);
     }
   };
 
@@ -2766,19 +2848,39 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
 
                         <td className="px-5 py-4">
                           <StatusBadge value={b.status} />
+                          {b.tripStatus === "CANCELLED" && (
+                            <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                              Chuyến đã hủy
+                            </p>
+                          )}
                         </td>
 
                         <td className="px-5 py-4">
-                          <select
-                            value={b.status}
-                            disabled
-                            title="Chưa có API cập nhật trạng thái"
-                            className="cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 text-xs text-slate-400"
-                          >
-                            <option value={b.status}>
-                              {statusName(b.status)}
-                            </option>
-                          </select>
+                          {b.tripStatus === "CANCELLED" &&
+                          b.status !== "CANCELLED" ? (
+                            <button
+                              type="button"
+                              onClick={() => cancelBookingOfCancelledTrip(b)}
+                              disabled={cancellingBookingId === b.id}
+                              title="Chuyến đã bị hủy - hủy đơn và hoàn 100% cho khách"
+                              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-wait disabled:opacity-60"
+                            >
+                              {cancellingBookingId === b.id
+                                ? "Đang hủy..."
+                                : "Hủy & hoàn tiền"}
+                            </button>
+                          ) : (
+                            <select
+                              value={b.status}
+                              disabled
+                              title="Chưa có API cập nhật trạng thái"
+                              className="cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 text-xs text-slate-400"
+                            >
+                              <option value={b.status}>
+                                {statusName(b.status)}
+                              </option>
+                            </select>
+                          )}
                         </td>
                       </tr>
                     ))

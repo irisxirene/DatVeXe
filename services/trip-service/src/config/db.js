@@ -12,6 +12,10 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME || 'trip_db',
   waitForConnections: true,
   connectionLimit: 10,
+  // Trả cột DATE (schedules.effective_from / effective_until) dạng chuỗi 'YYYY-MM-DD'.
+  // Mặc định mysql2 tạo Date lúc 00:00 giờ máy, khi JSON hóa sang UTC sẽ bị lùi 1 ngày ở UTC+7.
+  // Chỉ ảnh hưởng kiểu DATE, các cột DATETIME (departure_time...) giữ nguyên.
+  dateStrings: ['DATE'],
   queueLimit: 0,
   enableKeepAlive: true,
   keepAliveInitialDelay: 0
