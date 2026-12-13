@@ -195,6 +195,39 @@ export default function AdminDispatchPanel({
   };
 
   const handleStatusChange = async (assignmentId, nextStatus) => {
+    // dispatch-service đồng bộ trạng thái ca sang chuyến xe (CANCELLED -> hủy chuyến,
+    // ASSIGNED -> mở bán lại). Bắt Admin xác nhận các thao tác ảnh hưởng tới hành khách.
+    const item = assignments.find((a) => a.id === assignmentId);
+    const currentStatus = String(item?.status || "").toUpperCase();
+    if (nextStatus === currentStatus) return;
+    const tripLabel = item
+      ? `chuyến #${item.trip_id} (${item.route_name}, ${String(item.shift_date).slice(0, 10)} ${String(item.departure_time).slice(0, 5)})`
+      : "chuyến này";
+
+    if (
+      nextStatus === "CANCELLED" &&
+      !window.confirm(
+        `"Hủy ca" sẽ HỦY LUÔN ${tripLabel}, không chỉ hủy ca của tài xế:\n\n` +
+          "• Chuyến ngừng bán vé và biến mất khỏi kết quả tìm kiếm.\n" +
+          "• Vé khách đã đặt KHÔNG tự hủy hay hoàn tiền; bạn phải tự thông báo và hoàn tiền cho khách.\n\n" +
+          'Nếu chỉ muốn đổi hoặc gỡ tài xế, hãy đóng hộp thoại này và dùng nút "Sửa" hoặc "Hủy phân công".\n\n' +
+          "Vẫn hủy cả chuyến?"
+      )
+    ) {
+      return;
+    }
+
+    if (
+      currentStatus === "CANCELLED" &&
+      !window.confirm(
+        `Ca này đang ở trạng thái đã hủy. Đổi sang trạng thái khác sẽ khôi phục ${tripLabel}` +
+          (nextStatus === "ASSIGNED" ? " và MỞ BÁN VÉ LẠI" : "") +
+          ".\n\nTiếp tục?"
+      )
+    ) {
+      return;
+    }
+
     setUpdatingId(assignmentId);
     try {
       const resp = await fetch(
@@ -648,7 +681,7 @@ export default function AdminDispatchPanel({
                             <option value="IN_PROGRESS">Đang chạy</option>
                             <option value="DELAYED">Sự cố / Trễ</option>
                             <option value="COMPLETED">Hoàn thành</option>
-                            <option value="CANCELLED">Hủy ca</option>
+                            <option value="CANCELLED">Hủy ca (hủy cả chuyến)</option>
                           </select>
                           {item.status !== "COMPLETED" && item.status !== "CANCELLED" && <>
                           <button type="button" onClick={() => editAssignment(item)} className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-bold text-emerald-700">Sửa</button>
