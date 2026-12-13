@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const pool = require('../config/db');
+const { calcTripRewardPoints, postLoyaltyPoints } = require('../utils/loyalty');
 
 // Helper lấy thông tin chuyến từ trip-service và kiểm tra chuyến còn mở bán (SCHEDULED & chưa quá giờ xuất bến)
 async function fetchAndValidateBookableTrip(tripId) {
@@ -444,9 +445,11 @@ const getMyBookings = async (req, res) => {
       });
     }
 
+    // Kèm trạng thái chuyến (trip_status) để giao diện biết chuyến đã bị nhà xe hủy hay chưa
     const [bookings] = await pool.query(
-      `SELECT b.* 
-       FROM bookings b 
+      `SELECT b.*, t.status AS trip_status
+       FROM bookings b
+       LEFT JOIN trip_db.trips t ON t.id = b.trip_id
        ${whereClause} 
        ORDER BY b.created_at DESC`,
       params
@@ -553,15 +556,6 @@ const cancelBooking = async (req, res) => {
       });
     }
 
-    // Kiểm tra thời hạn được phép hủy/hoàn vé
-    if (booking.refundable_until && new Date() > new Date(booking.refundable_until)) {
-      await connection.rollback();
-      return res.status(400).json({
-        success: false,
-        message: 'Đã hết thời hạn hoàn/hủy vé! Đơn vé này đã được chốt và tự động cộng điểm hội viên.'
-      });
-    }
-
     // Kiểm tra quyền hủy: Đơn của thành viên chỉ được hủy bởi chính chủ hoặc Admin (không phân biệt hoa/thường)
     if (booking.user_id !== null && booking.user_id !== undefined) {
       if (!req.user) {
@@ -579,6 +573,22 @@ const cancelBooking = async (req, res) => {
           message: 'Bạn không có quyền hủy đơn đặt vé của người khác!'
         });
       }
+    }
+
+    // Chuyến đã bị nhà xe hủy -> khách/Admin được hủy vé & hoàn tiền bất kể đã quá hạn 15 phút hay chưa
+    const [tripRows] = await connection.execute(
+      'SELECT status FROM trip_db.trips WHERE id = ?',
+      [booking.trip_id]
+    );
+    const isTripCancelled = String(tripRows[0]?.status || '').toUpperCase() === 'CANCELLED';
+
+    // Kiểm tra thời hạn được phép hủy/hoàn vé (không áp dụng khi chuyến đã bị hủy)
+    if (!isTripCancelled && booking.refundable_until && new Date() > new Date(booking.refundable_until)) {
+      await connection.rollback();
+      return res.status(400).json({
+        success: false,
+        message: 'Đã hết thời hạn hoàn/hủy vé! Đơn vé này đã được chốt và tự động cộng điểm hội viên.'
+      });
     }
 
     // Chính sách hoàn tiền mẫu:
@@ -614,7 +624,9 @@ const cancelBooking = async (req, res) => {
           body: JSON.stringify({
             booking_id: booking.id,
             refund_amount: refundAmount,
-            reason: `Khách hủy vé ${booking.booking_code}`
+            reason: isTripCancelled
+              ? `Nhà xe hủy chuyến - hoàn vé ${booking.booking_code}`
+              : `Khách hủy vé ${booking.booking_code}`
           })
         });
         const refundData = await refundResp.json().catch(() => ({}));
@@ -625,6 +637,32 @@ const cancelBooking = async (req, res) => {
       }
       if (refundError) {
         console.error(`[Cancel] Hoàn tiền thất bại cho booking ${booking.id}:`, refundError);
+      }
+    }
+
+    // Đơn đã được cộng điểm (thường gặp khi nhà xe hủy chuyến sau khi đơn đã qua 15 phút) -> thu hồi số điểm đó.
+    // Hủy vé vẫn thành công nếu bước này lỗi (vd. khách đã tiêu hết điểm); phản hồi báo rõ để Admin xử lý.
+    let pointsRevoked = false;
+    let pointsRevokeError = null;
+    if (Number(booking.points_awarded) === 1 && booking.user_id) {
+      const revokePoints = calcTripRewardPoints(booking.total_amount);
+      try {
+        const result = await postLoyaltyPoints({
+          userId: booking.user_id,
+          pointsChange: -revokePoints,
+          actionType: 'ADMIN_ADJUSTMENT',
+          description: `Thu hồi ${revokePoints} điểm của đơn #${booking.booking_code} do vé đã được hủy & hoàn tiền`
+        });
+        pointsRevoked = result.ok;
+        if (!pointsRevoked) pointsRevokeError = result.data.message || `HTTP ${result.status}`;
+      } catch (err) {
+        pointsRevokeError = err.message;
+      }
+      if (pointsRevoked) {
+        await pool.execute('UPDATE bookings SET points_awarded = FALSE WHERE id = ?', [booking.id])
+          .catch((err) => console.error(`[Cancel] Không cập nhật được points_awarded cho booking ${booking.id}:`, err.message));
+      } else {
+        console.error(`[Cancel] Thu hồi điểm thất bại cho booking ${booking.id}:`, pointsRevokeError);
       }
     }
 
@@ -641,7 +679,10 @@ const cancelBooking = async (req, res) => {
         refund_rate: '100%',
         refund_amount: booking.status === 'CONFIRMED' ? refundAmount : 0,
         payment_refunded: paymentRefunded,
-        refund_error: refundError
+        refund_error: refundError,
+        trip_cancelled: isTripCancelled,
+        points_revoked: pointsRevoked,
+        points_revoke_error: pointsRevokeError
       }
     });
   } catch (error) {

@@ -196,7 +196,10 @@ export default function MyTicketsModal({
           ) : (
             filteredTickets.map(ticket => {
               const isCancelled = ticket.status === 'CANCELLED';
+              // Chuyến bị nhà xe hủy -> luôn cho phép hủy vé & hoàn tiền, không giới hạn 15 phút
+              const isTripCancelled = ticket.tripStatus === 'CANCELLED';
               const isRefundExpired = ticket.refundableUntil ? new Date() > new Date(ticket.refundableUntil) : false;
+              const canCancel = isTripCancelled || !isRefundExpired;
               const refundDeadlineText = ticket.refundableUntil
                 ? new Date(ticket.refundableUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
                 : null;
@@ -262,6 +265,15 @@ export default function MyTicketsModal({
                         <span className="mt-1 block text-slate-600">{ticket.destination}</span>
                       </div>
                     </div>
+
+                    {isTripCancelled && !isCancelled && (
+                      <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
+                        <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
+                        <span>
+                          <strong>Nhà xe đã hủy chuyến này.</strong> Bạn có thể bấm "Hủy vé & nhận hoàn tiền" để được hoàn 100% giá vé (không giới hạn thời gian).
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Footer vé: Ghế, Tiền và Các nút hành động */}
@@ -285,16 +297,22 @@ export default function MyTicketsModal({
                     <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                       {!isCancelled && (
                         <>
-                          {/* Nút Hủy vé (chỉ cho phép khi còn trong hạn hoàn vé) */}
-                          {!isRefundExpired ? (
+                          {/* Nút Hủy vé (khi còn trong hạn hoàn vé, hoặc khi chuyến đã bị nhà xe hủy) */}
+                          {canCancel ? (
                             <button
                               type="button"
                               onClick={() => setTicketToCancel(ticket)}
                               className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs flex items-center gap-1 transition-all"
-                              title={refundDeadlineText ? `Được phép hoàn/hủy đến ${refundDeadlineText}` : "Yêu cầu hủy vé và hoàn tiền"}
+                              title={isTripCancelled
+                                ? "Chuyến đã bị hủy - hủy vé để nhận hoàn tiền 100%"
+                                : refundDeadlineText ? `Được phép hoàn/hủy đến ${refundDeadlineText}` : "Yêu cầu hủy vé và hoàn tiền"}
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
-                              <span>Hủy vé {refundDeadlineText ? `(trước ${refundDeadlineText})` : ''}</span>
+                              <span>
+                                {isTripCancelled
+                                  ? 'Hủy vé & nhận hoàn tiền'
+                                  : `Hủy vé ${refundDeadlineText ? `(trước ${refundDeadlineText})` : ''}`}
+                              </span>
                             </button>
                           ) : (
                             <span className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 font-semibold text-[11px]">
@@ -437,6 +455,14 @@ export default function MyTicketsModal({
                   <span className="font-bold text-slate-900">{ticketToCancel.totalPrice.toLocaleString('vi-VN')} đ</span>
                 </div>
               </div>
+
+              {/* Chuyến bị nhà xe hủy: hoàn 100%, không áp dụng các mốc thời gian bên dưới */}
+              {ticketToCancel.tripStatus === 'CANCELLED' && (
+                <div className="bg-rose-50 p-3.5 rounded-xl border border-rose-200 text-xs text-rose-800">
+                  <span className="font-bold block">🚫 Chuyến này đã bị nhà xe hủy</span>
+                  <p>Bạn được hoàn <strong>100%</strong> số tiền đã thanh toán. Điểm hội viên đã cộng cho đơn này (nếu có) sẽ được thu hồi.</p>
+                </div>
+              )}
 
               {/* Bảng chính sách hoàn tiền */}
               <div className="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200/80 text-xs text-amber-900 space-y-1">

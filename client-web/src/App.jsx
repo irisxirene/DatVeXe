@@ -261,6 +261,8 @@ export default function App() {
                 : "Đã thanh toán",
           refundableUntil: b.refundable_until || null,
           pointsAwarded: Boolean(b.points_awarded),
+          // Trạng thái chuyến lấy từ booking-service (luôn mới nhất), dự phòng từ dữ liệu chuyến đã tải
+          tripStatus: String(b.trip_status || normalizedTrip?.status || "").toUpperCase(),
           pickupPoint: originStation || "Tại bến xe",
           qrCodeData: firstQr,
           customerEmail: b.customer_email,
@@ -454,7 +456,10 @@ export default function App() {
             targetTicket.customerName || currentUser?.fullName || "Quý khách",
           customer_email: targetTicket.customerEmail,
           refund_amount: refundAmount,
-          reason: "Khách hàng hủy vé trên hệ thống GreenC",
+          reason:
+            targetTicket.tripStatus === "CANCELLED"
+              ? "Nhà xe đã hủy chuyến, vé được hoàn tiền 100%"
+              : "Khách hàng hủy vé trên hệ thống GreenC",
         }).catch(() => {});
       }
       await loadMyBookings();
