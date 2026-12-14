@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -707,8 +707,14 @@ export default function AdminDashboard({
     return () => controller.abort();
   }, [authToken]);
 
-  // Lấy tất cả đơn đặt vé
+  // Lấy tất cả đơn đặt vé. Tải lại mỗi lần mở tab "Đặt vé" để trạng thái chuyến (tripStatus) luôn mới:
+  // chuyến có thể vừa bị hủy ở tab "Chuyến xe" hoặc bằng "Hủy ca" bên Điều phối.
+  const isBookingsTab = active === "bookings";
+  const bookingsLoadedRef = useRef(false);
   useEffect(() => {
+    // Rời tab "Đặt vé" thì không cần tải lại (chỉ tải nếu lần đầu chưa tải xong)
+    if (!isBookingsTab && bookingsLoadedRef.current) return undefined;
+
     const controller = new AbortController();
 
     const fetchAllBookings = async () => {
@@ -789,6 +795,7 @@ export default function AdminDashboard({
         });
 
         setBookings(normalizedBookings);
+        bookingsLoadedRef.current = true;
       } catch (error) {
         if (error.name !== "AbortError") {
           console.error("All bookings API error:", error);
@@ -804,7 +811,7 @@ export default function AdminDashboard({
     fetchAllBookings();
 
     return () => controller.abort();
-  }, [authToken]);
+  }, [authToken, isBookingsTab]);
 
   // Chỉ tải báo cáo khi Admin mở trang Báo cáo & thống kê
   useEffect(() => {
@@ -1577,9 +1584,9 @@ export default function AdminDashboard({
         ),
       );
 
-      // Gửi email báo hoàn tiền cho khách (chỉ khi đơn đã thanh toán)
+      // Gửi email báo hoàn tiền cho khách (chỉ khi đơn đã thanh toán và payment-service đã hoàn tiền thành công)
       const refundAmount = Number(data.data?.refund_amount || 0);
-      if (booking.email && refundAmount > 0) {
+      if (booking.email && refundAmount > 0 && data.data?.payment_refunded) {
         fetch(`${API_GATEWAY}/api/notifications/refund-notice`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1705,11 +1712,20 @@ export default function AdminDashboard({
         );
       }
 
+      const newTripStatus = data.trip?.status || status;
       setTrips((list) =>
         list.map((trip) =>
           trip.id === id
-            ? { ...trip, status: data.trip?.status || status }
+            ? { ...trip, status: newTripStatus }
             : trip,
+        ),
+      );
+      // Đồng bộ trạng thái chuyến vào danh sách đơn để tab "Đặt vé" hiện ngay nút hoàn tiền
+      setBookings((list) =>
+        list.map((item) =>
+          item.tripId === id
+            ? { ...item, tripStatus: String(newTripStatus).toUpperCase() }
+            : item,
         ),
       );
 

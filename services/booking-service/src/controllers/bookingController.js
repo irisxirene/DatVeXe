@@ -669,10 +669,11 @@ async function executeCancelBooking(bookingId, { actorUser = null, skipAuthCheck
       }
     }
 
-    // Gửi email thông báo hoàn tiền (dùng cho luồng hoàn hàng loạt của Admin)
+    // Gửi email thông báo hoàn tiền (dùng cho luồng hoàn hàng loạt của Admin).
+    // Chỉ gửi khi payment-service đã hoàn tiền thành công, tránh báo khách "đã hoàn" khi thực tế chưa hoàn.
     let emailSent = false;
     let emailError = null;
-    if (sendRefundEmail && booking.status === 'CONFIRMED' && refundAmount > 0 && booking.customer_email) {
+    if (sendRefundEmail && paymentRefunded && refundAmount > 0 && booking.customer_email) {
       const notificationServiceUrl = process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:5005';
       try {
         const mailResp = await fetch(`${notificationServiceUrl}/api/notifications/refund-notice`, {
