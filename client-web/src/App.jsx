@@ -448,7 +448,12 @@ export default function App() {
     try {
       const res = await cancelBookingApi(ticketId);
       const refundAmount = res.data?.refund_amount ?? targetTicket.totalPrice;
-      if (targetTicket.customerEmail) {
+      // Hoàn tiền tự động thất bại: báo khách liên hệ hỗ trợ thay vì gửi email "đã hoàn tiền"
+      if (res.data?.refund_error) {
+        alert(res.message || "Đã hủy vé, nhưng chưa hoàn tiền tự động được. Vui lòng liên hệ hỗ trợ.");
+      }
+      // Chỉ gửi email hoàn tiền khi payment-service đã hoàn tiền thành công
+      if (targetTicket.customerEmail && res.data?.payment_refunded) {
         sendRefundEmailApi({
           user_id: currentUser?.id || null,
           booking_code: targetTicket.bookingCode,
