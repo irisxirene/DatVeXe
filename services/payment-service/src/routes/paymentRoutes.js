@@ -32,7 +32,45 @@ const requireAdmin = (req, res, next) => String(req.user?.role || '').toUpperCas
  *       409:
  *         description: "Đơn đặt vé đã thanh toán trước đó"
  */
+/**
+ * @swagger
+ * /api/payments/admin/payments:
+ *   get:
+ *     summary: "(Admin) Lấy danh sách toàn bộ giao dịch thanh toán"
+ *     tags: [Payments]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "Danh sách giao dịch thanh toán"
+ *       403:
+ *         description: "Chỉ Admin mới có quyền truy cập"
+ */
 router.get('/admin/payments', authMiddleware, requireAdmin, adminPaymentController.getAdminPayments);
+
+/**
+ * @swagger
+ * /api/payments/bank-info:
+ *   get:
+ *     summary: "Xem trước thông tin chuyển khoản ngân hàng và ảnh VietQR"
+ *     tags: [Payments]
+ *     parameters:
+ *       - in: query
+ *         name: booking_code
+ *         schema:
+ *           type: string
+ *           default: GREENC
+ *         description: "Mã đơn đặt vé"
+ *       - in: query
+ *         name: amount
+ *         schema:
+ *           type: number
+ *           default: 0
+ *         description: "Số tiền thanh toán (VNĐ)"
+ *     responses:
+ *       200:
+ *         description: "Thông tin tài khoản ngân hàng và URL mã VietQR"
+ */
 router.get('/bank-info', paymentController.getBankInfoPreview);
 router.post('/initiate', paymentController.initiatePayment);
 

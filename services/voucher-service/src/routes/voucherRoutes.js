@@ -27,6 +27,20 @@ const roleMiddleware = require('../middlewares/roleMiddleware');
  *       200:
  *         description: "Danh sách voucher khả dụng"
  */
+/**
+ * @swagger
+ * /api/vouchers/admin:
+ *   get:
+ *     summary: "(Admin) Lấy toàn bộ danh sách mã giảm giá (kể cả mã đã ẩn/hết hạn)"
+ *     tags: [Vouchers]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "Danh sách toàn bộ voucher trong hệ thống"
+ *       403:
+ *         description: "Chỉ Admin mới có quyền truy cập"
+ */
 router.get('/admin', authMiddleware, roleMiddleware('ADMIN'), voucherController.getAdminVouchers);
 router.get('/', voucherController.getAvailableVouchers);
 
@@ -113,6 +127,62 @@ router.post('/redeem-points', authMiddleware, voucherController.redeemPointsToVo
  *         description: "Chỉ Admin mới có quyền tạo"
  */
 router.post('/', authMiddleware, roleMiddleware('ADMIN'), voucherController.createVoucher);
+
+/**
+ * @swagger
+ * /api/vouchers/{id}:
+ *   patch:
+ *     summary: "(Admin) Cập nhật thông tin mã khuyến mãi"
+ *     tags: [Vouchers]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: "ID mã khuyến mãi"
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               code:
+ *                 type: string
+ *               title:
+ *                 type: string
+ *               description:
+ *                 type: string
+ *               discount_type:
+ *                 type: string
+ *                 enum: [PERCENT, FIXED]
+ *               discount_value:
+ *                 type: number
+ *               max_discount_amount:
+ *                 type: number
+ *                 nullable: true
+ *               min_order_amount:
+ *                 type: number
+ *               route_filter:
+ *                 type: string
+ *                 nullable: true
+ *               usage_limit:
+ *                 type: integer
+ *               per_user_limit:
+ *                 type: integer
+ *               start_date:
+ *                 type: string
+ *               end_date:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: "Cập nhật mã khuyến mãi thành công"
+ *       404:
+ *         description: "Không tìm thấy voucher"
+ */
 router.patch('/:id', authMiddleware, roleMiddleware('ADMIN'), voucherController.updateVoucher);
 
 /**

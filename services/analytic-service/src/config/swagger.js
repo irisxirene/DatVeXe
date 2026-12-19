@@ -1,3 +1,4 @@
+const path = require('path');
 const swaggerJsDoc = require('swagger-jsdoc');
 
 const swaggerOptions = {
@@ -9,10 +10,8 @@ const swaggerOptions = {
       description: 'Microservice thống kê doanh thu, tỷ lệ lấp đầy ghế theo tuyến đường và hiệu suất tài xế cho Admin Dashboard.'
     },
     servers: [
-      {
-        url: 'http://localhost:5008',
-        description: 'Analytic Service Local Server'
-      }
+      { url: '/', description: 'Máy chủ hiện tại (Local / API Gateway / Online)' },
+      ...(process.env.API_GATEWAY_URL ? [{ url: process.env.API_GATEWAY_URL, description: 'API Gateway' }] : [])
     ],
     components: {
       securitySchemes: {
@@ -42,7 +41,7 @@ const swaggerOptions = {
       }
     }
   },
-  apis: ['./src/routes/*.js']
+  apis: [path.join(__dirname, '../routes/*.js').replace(/\\/g, '/')]
 };
 
 module.exports = swaggerJsDoc(swaggerOptions);

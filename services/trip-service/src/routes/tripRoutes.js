@@ -10,33 +10,252 @@ const {
 const { authorizeRoles } = require("../middlewares/roleMiddleware");
 
 // Admin Dashboard: danh sách chuyến, xe, trạng thái và đánh giá
+/**
+ * @swagger
+ * /api/admin/trips:
+ *   get:
+ *     summary: "(Admin) Lấy toàn bộ danh sách chuyến xe để quản lý"
+ *     tags: [Admin Trips]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "Danh sách tất cả chuyến xe"
+ */
 router.get(
   "/admin/trips",
   authenticateToken,
   authorizeRoles("ADMIN"),
   tripController.adminGetTrips,
 );
+
+/**
+ * @swagger
+ * /api/admin/trips/{id}/status:
+ *   patch:
+ *     summary: "(Admin) Cập nhật trạng thái chuyến xe"
+ *     tags: [Admin Trips]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [status]
+ *             properties:
+ *               status:
+ *                 type: string
+ *                 enum: [SCHEDULED, DEPARTED, COMPLETED, CANCELLED]
+ *                 example: CANCELLED
+ *     responses:
+ *       200:
+ *         description: "Cập nhật trạng thái chuyến xe thành công"
+ */
 router.patch(
   "/admin/trips/:id/status",
   authenticateToken,
   authorizeRoles("ADMIN"),
   tripController.adminUpdateTripStatus,
 );
+
+/**
+ * @swagger
+ * /api/admin/buses:
+ *   get:
+ *     summary: "(Admin) Lấy danh sách đội xe"
+ *     tags: [Admin Trips]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "Danh sách xe khách"
+ */
 router.get(
   "/admin/buses",
   authenticateToken,
   authorizeRoles("ADMIN"),
   tripController.adminGetBuses,
 );
+
+/**
+ * @swagger
+ * /api/admin/buses/{id}/status:
+ *   patch:
+ *     summary: "(Admin) Cập nhật trạng thái hoạt động / bảo trì của xe"
+ *     tags: [Admin Trips]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [status]
+ *             properties:
+ *               status:
+ *                 type: string
+ *                 enum: [ACTIVE, MAINTENANCE]
+ *                 example: ACTIVE
+ *     responses:
+ *       200:
+ *         description: "Cập nhật trạng thái xe thành công"
+ */
 router.patch(
   "/admin/buses/:id/status",
   authenticateToken,
   authorizeRoles("ADMIN"),
   tripController.adminUpdateBusStatus,
 );
+
+/**
+ * @swagger
+ * /api/admin/buses:
+ *   post:
+ *     summary: "(Admin) Thêm xe mới kèm cấu hình sơ đồ ghế"
+ *     tags: [Admin Trips]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [plate_number, bus_type, total_seats]
+ *             properties:
+ *               plate_number:
+ *                 type: string
+ *                 example: "29B-999.88"
+ *               bus_type:
+ *                 type: string
+ *                 enum: [SLEEPER, LIMOUSINE, SEAT]
+ *                 example: SLEEPER
+ *               total_seats:
+ *                 type: integer
+ *                 example: 20
+ *               floors:
+ *                 type: integer
+ *                 example: 2
+ *               rows_per_floor:
+ *                 type: integer
+ *                 example: 5
+ *               columns_config:
+ *                 type: object
+ *     responses:
+ *       201:
+ *         description: "Thêm xe thành công"
+ */
 router.post("/admin/buses", authenticateToken, authorizeRoles("ADMIN"), tripController.adminCreateBus);
+
+/**
+ * @swagger
+ * /api/admin/buses/{id}:
+ *   put:
+ *     summary: "(Admin) Cập nhật thông tin xe và sơ đồ ghế"
+ *     tags: [Admin Trips]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [plate_number, bus_type, total_seats]
+ *             properties:
+ *               plate_number:
+ *                 type: string
+ *               bus_type:
+ *                 type: string
+ *                 enum: [SLEEPER, LIMOUSINE, SEAT]
+ *               total_seats:
+ *                 type: integer
+ *               floors:
+ *                 type: integer
+ *               rows_per_floor:
+ *                 type: integer
+ *               columns_config:
+ *                 type: object
+ *     responses:
+ *       200:
+ *         description: "Cập nhật xe thành công"
+ */
 router.put("/admin/buses/:id", authenticateToken, authorizeRoles("ADMIN"), tripController.adminUpdateBus);
+
+/**
+ * @swagger
+ * /api/admin/buses/{id}:
+ *   delete:
+ *     summary: "(Admin) Xóa xe khỏi đội xe"
+ *     tags: [Admin Trips]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: "Xóa xe thành công"
+ */
 router.delete("/admin/buses/:id", authenticateToken, authorizeRoles("ADMIN"), tripController.adminDeleteBus);
+
+/**
+ * @swagger
+ * /api/admin/reviews:
+ *   get:
+ *     summary: "(Admin) Lấy danh sách đánh giá khách hàng có phân trang và lọc"
+ *     tags: [Reviews]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 20
+ *       - in: query
+ *         name: rating
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *       - in: query
+ *         name: trip_id
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: "Danh sách đánh giá kèm thông tin phân trang"
+ */
 router.get(
   "/admin/reviews",
   authenticateToken,
@@ -151,6 +370,49 @@ router.get("/trips/:id/seats", tripController.getTripSeats);
  *         description: Dữ liệu đo đạc GPS và thông tin tài xế đang lái
  */
 router.get("/trips/:id/tracking", tripController.getTripTracking);
+
+/**
+ * @swagger
+ * /api/trips/{id}/tracking:
+ *   put:
+ *     summary: "(Tài xế / Admin) Cập nhật tọa độ GPS trực tiếp của chuyến xe"
+ *     tags: [Trips]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [latitude, longitude]
+ *             properties:
+ *               latitude:
+ *                 type: number
+ *                 example: 21.0285
+ *               longitude:
+ *                 type: number
+ *                 example: 105.778
+ *               speed_kmh:
+ *                 type: number
+ *                 default: 0
+ *                 example: 65
+ *               heading:
+ *                 type: number
+ *                 nullable: true
+ *                 example: 315
+ *     responses:
+ *       200:
+ *         description: "Cập nhật vị trí GPS trực tiếp thành công"
+ *       403:
+ *         description: "Chỉ tài xế hoặc Admin mới được cập nhật GPS"
+ */
 router.put(
   "/trips/:id/tracking",
   authenticateToken,

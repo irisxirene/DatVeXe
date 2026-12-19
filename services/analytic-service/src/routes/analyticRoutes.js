@@ -5,6 +5,28 @@ const adminDashboardController = require('../controllers/adminDashboardControlle
 const { authMiddleware, internalOrAdminMiddleware } = require('../middlewares/authMiddleware');
 const roleMiddleware = require('../middlewares/roleMiddleware');
 
+/**
+ * @swagger
+ * /api/analytics/admin/dashboard:
+ *   get:
+ *     summary: "(Admin) Lấy dữ liệu tổng hợp cho trang Dashboard quản trị"
+ *     tags: [Analytics]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [month, quarter]
+ *           default: month
+ *         description: "Kỳ thống kê (month hoặc quarter)"
+ *     responses:
+ *       200:
+ *         description: "Số liệu KPI, biểu đồ và thống kê tổng quan cho Admin Dashboard"
+ *       403:
+ *         description: "Chỉ Admin mới có quyền xem báo cáo"
+ */
 router.get('/admin/dashboard', authMiddleware, roleMiddleware('ADMIN'), adminDashboardController.getAdminDashboard);
 
 /**

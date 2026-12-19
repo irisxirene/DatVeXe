@@ -27,6 +27,7 @@ app.get('/health', (req, res) => {
 });
 
 // 2. Tài liệu Swagger UI / OpenAPI 3.0
+app.get('/api-docs.json', (req, res) => res.json(swaggerSpec));
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
   customSiteTitle: 'User & Auth Service API Docs',
   customCss: '.swagger-ui .topbar { display: none }'

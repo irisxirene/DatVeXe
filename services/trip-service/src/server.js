@@ -29,6 +29,7 @@ app.get('/health', (req, res) => {
 });
 
 // 2. Swagger UI / OpenAPI 3.0 Documentation
+app.get('/api-docs.json', (req, res) => res.json(swaggerSpec));
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
   customSiteTitle: 'Trip & Route Service API Docs',
   customCss: '.swagger-ui .topbar { display: none }'

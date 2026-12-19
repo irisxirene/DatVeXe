@@ -76,10 +76,78 @@ router.post("/trip-reminder", notificationController.sendTripReminder);
 
 /**
  * @swagger
+ * /api/notifications/my:
+ *   get:
+ *     summary: "Lấy danh sách thông báo in-app của người dùng đang đăng nhập"
+ *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "Danh sách thông báo của người dùng"
+ *       401:
+ *         description: "Chưa đăng nhập hoặc token không hợp lệ"
+ */
+router.get(
+  "/my",
+  authenticateToken,
+  notificationController.getMyNotifications,
+);
+
+/**
+ * @swagger
+ * /api/notifications/in-app:
+ *   post:
+ *     summary: "(Nội bộ / Admin) Tạo thông báo trong ứng dụng (chuông thông báo)"
+ *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [subject, content]
+ *             properties:
+ *               user_id:
+ *                 type: integer
+ *                 nullable: true
+ *                 example: 4
+ *               booking_code:
+ *                 type: string
+ *                 nullable: true
+ *                 example: BK20261124-0009
+ *               type:
+ *                 type: string
+ *                 enum: [BOOKING_CONFIRM, REFUND_NOTICE, TRIP_REMINDER, DISPATCH_ALERT, SYSTEM]
+ *                 default: DISPATCH_ALERT
+ *               subject:
+ *                 type: string
+ *                 example: "Cập nhật lịch phân công"
+ *               content:
+ *                 type: string
+ *                 example: "Bạn được phân công ca chạy tuyến Hà Nội - Sa Pa lúc 22:00."
+ *     responses:
+ *       201:
+ *         description: "Tạo thông báo in-app thành công"
+ *       403:
+ *         description: "Không có quyền truy cập"
+ */
+router.post(
+  "/in-app",
+  authenticateInternalOrAdmin,
+  notificationController.createInAppNotification,
+);
+
+/**
+ * @swagger
  * /api/notifications/history:
  *   get:
- *     summary: "Tra cứu lịch sử thông báo đã gửi"
+ *     summary: "(Admin) Tra cứu lịch sử thông báo đã gửi"
  *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: query
  *         name: booking_code
@@ -106,18 +174,6 @@ router.post("/trip-reminder", notificationController.sendTripReminder);
  *       200:
  *         description: "Danh sách lịch sử thông báo"
  */
-router.get(
-  "/my",
-  authenticateToken,
-  notificationController.getMyNotifications,
-);
-
-router.post(
-  "/in-app",
-  authenticateInternalOrAdmin,
-  notificationController.createInAppNotification,
-);
-
 router.get(
   "/history",
   authenticateToken,

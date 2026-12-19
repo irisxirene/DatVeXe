@@ -1,3 +1,4 @@
+const path = require('path');
 const swaggerJsDoc = require('swagger-jsdoc');
 
 const swaggerOptions = {
@@ -9,10 +10,8 @@ const swaggerOptions = {
       description: 'Microservice quản lý Khởi tạo thanh toán QR VietQR / VNPay / MoMo, xử lý Webhook IPN và Hoàn tiền vé xe.'
     },
     servers: [
-      {
-        url: 'http://localhost:5004',
-        description: 'Payment Service Local Server'
-      }
+      { url: '/', description: 'Máy chủ hiện tại (Local / API Gateway / Online)' },
+      ...(process.env.API_GATEWAY_URL ? [{ url: process.env.API_GATEWAY_URL, description: 'API Gateway' }] : [])
     ],
     components: {
       securitySchemes: {
@@ -61,7 +60,10 @@ const swaggerOptions = {
       }
     }
   },
-  apis: ['./src/routes/*.js']
+  apis: [
+    path.join(__dirname, '../routes/*.js').replace(/\\/g, '/'),
+    path.join(__dirname, '../server.js').replace(/\\/g, '/')
+  ]
 };
 
 module.exports = swaggerJsDoc(swaggerOptions);

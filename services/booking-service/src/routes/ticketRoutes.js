@@ -56,6 +56,27 @@ router.patch('/check-in', authMiddleware, roleMiddleware('Driver', 'Admin'), tic
  *       404:
  *         description: "Không tìm thấy vé"
  */
+/**
+ * @swagger
+ * /api/tickets/trip/{tripId}:
+ *   get:
+ *     summary: "(Tài xế / Admin) Lấy danh sách hành khách và vé của một chuyến xe để soát vé"
+ *     tags: [Tickets]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: tripId
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: "ID chuyến xe"
+ *     responses:
+ *       200:
+ *         description: "Danh sách vé và trạng thái check-in của chuyến"
+ *       403:
+ *         description: "Chỉ có Driver hoặc Admin mới có quyền truy cập"
+ */
 router.get('/trip/:tripId', authMiddleware, roleMiddleware('Driver', 'Admin'), ticketController.getTicketsByTrip);
 router.get('/qr/:qrCode', ticketController.getTicketByQr);
 

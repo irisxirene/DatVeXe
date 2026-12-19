@@ -13,6 +13,7 @@ app.use(cors());
 app.use(express.json());
 
 // Swagger UI Documentation
+app.get('/api-docs.json', (req, res) => res.json(swaggerSpec));
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // Health check endpoint
@@ -24,6 +25,37 @@ app.get('/health', (req, res) => {
   });
 });
 
+/**
+ * @swagger
+ * /api/payments/mock-gateway:
+ *   get:
+ *     summary: "Trang HTML cổng thanh toán giả lập (Sandbox) phục vụ demo"
+ *     tags: [Payments]
+ *     parameters:
+ *       - in: query
+ *         name: payment_id
+ *         schema:
+ *           type: integer
+ *         description: "ID giao dịch thanh toán"
+ *       - in: query
+ *         name: booking_code
+ *         schema:
+ *           type: string
+ *         description: "Mã đơn đặt vé"
+ *       - in: query
+ *         name: amount
+ *         schema:
+ *           type: number
+ *         description: "Số tiền thanh toán (VNĐ)"
+ *       - in: query
+ *         name: method
+ *         schema:
+ *           type: string
+ *         description: "Phương thức thanh toán (VD VNPAY, MOMO)"
+ *     responses:
+ *       200:
+ *         description: "Trang HTML mô phỏng thanh toán thành công hoặc thất bại"
+ */
 // Mock Gateway UI page for demo testing
 app.get('/api/payments/mock-gateway', (req, res) => {
   const { payment_id, booking_code, amount, method } = req.query;

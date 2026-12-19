@@ -155,24 +155,142 @@ router.post(
 );
 
 // Admin Dashboard: quản lý tài khoản và trạng thái hoạt động
+/**
+ * @swagger
+ * /api/users/admin/users:
+ *   get:
+ *     summary: "(Admin) Lấy danh sách tất cả tài khoản người dùng"
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "Danh sách tài khoản người dùng"
+ *       403:
+ *         description: "Không có quyền ADMIN"
+ */
 router.get(
   "/admin/users",
   authenticateToken,
   authorizeRoles("ADMIN"),
   userController.adminGetUsers,
 );
+
+/**
+ * @swagger
+ * /api/users/admin/users/{id}:
+ *   put:
+ *     summary: "(Admin) Cập nhật thông tin, hạng hội viên và điểm tích lũy của người dùng"
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [full_name, email, phone, membership_tier, loyalty_points]
+ *             properties:
+ *               full_name:
+ *                 type: string
+ *                 example: Nguyễn Văn A
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: nguyenvana@gmail.com
+ *               phone:
+ *                 type: string
+ *                 example: "0903000001"
+ *               membership_tier:
+ *                 type: string
+ *                 enum: [BRONZE, SILVER, GOLD]
+ *                 example: SILVER
+ *               loyalty_points:
+ *                 type: integer
+ *                 minimum: 0
+ *                 example: 500
+ *     responses:
+ *       200:
+ *         description: "Cập nhật thông tin tài khoản thành công"
+ *       400:
+ *         description: "Dữ liệu không hợp lệ"
+ *       403:
+ *         description: "Không có quyền ADMIN"
+ */
 router.put(
   "/admin/users/:id",
   authenticateToken,
   authorizeRoles("ADMIN"),
   userController.adminUpdateUser,
 );
+
+/**
+ * @swagger
+ * /api/users/admin/users/{id}/status:
+ *   patch:
+ *     summary: "(Admin) Khóa hoặc mở khóa tài khoản người dùng"
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [active]
+ *             properties:
+ *               active:
+ *                 type: boolean
+ *                 example: false
+ *     responses:
+ *       200:
+ *         description: "Cập nhật trạng thái tài khoản thành công"
+ *       400:
+ *         description: "ID hoặc trạng thái không hợp lệ"
+ *       404:
+ *         description: "Không tìm thấy người dùng"
+ */
 router.patch(
   "/admin/users/:id/status",
   authenticateToken,
   authorizeRoles("ADMIN"),
   userController.adminUpdateUserStatus,
 );
+
+/**
+ * @swagger
+ * /api/users/admin/users/{id}:
+ *   delete:
+ *     summary: "(Admin) Xóa mềm tài khoản người dùng"
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: "Xóa tài khoản thành công"
+ *       404:
+ *         description: "Không tìm thấy người dùng"
+ */
 router.delete(
   "/admin/users/:id",
   authenticateToken,

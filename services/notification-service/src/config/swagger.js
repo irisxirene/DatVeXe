@@ -1,3 +1,4 @@
+const path = require('path');
 const swaggerJsDoc = require('swagger-jsdoc');
 
 const swaggerOptions = {
@@ -9,12 +10,18 @@ const swaggerOptions = {
       description: 'Microservice gửi Email vé điện tử kèm mã QR, thông báo hoàn tiền, nhắc nhở khởi hành và lưu lịch sử thông báo.'
     },
     servers: [
-      {
-        url: 'http://localhost:5005',
-        description: 'Notification Service Local Server'
-      }
+      { url: '/', description: 'Máy chủ hiện tại (Local / API Gateway / Online)' },
+      ...(process.env.API_GATEWAY_URL ? [{ url: process.env.API_GATEWAY_URL, description: 'API Gateway' }] : [])
     ],
     components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          description: 'Nhập JWT token để gọi các API yêu cầu xác thực'
+        }
+      },
       schemas: {
         BookingConfirmRequest: {
           type: 'object',
@@ -72,7 +79,7 @@ const swaggerOptions = {
       }
     }
   },
-  apis: ['./src/routes/*.js']
+  apis: [path.join(__dirname, '../routes/*.js').replace(/\\/g, '/')]
 };
 
 module.exports = swaggerJsDoc(swaggerOptions);

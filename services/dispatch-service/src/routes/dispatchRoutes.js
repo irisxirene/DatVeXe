@@ -76,7 +76,57 @@ router.get('/assignments', authMiddleware, roleMiddleware('ADMIN'), dispatchCont
  *         description: "Phân công thành công"
  */
 router.post('/assignments', authMiddleware, roleMiddleware('ADMIN'), dispatchController.createAssignment);
+
+/**
+ * @swagger
+ * /api/dispatch/assignments/{id}:
+ *   put:
+ *     summary: "(Admin) Cập nhật thông tin phân công ca chạy tài xế"
+ *     tags: [Dispatch]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: "ID ca chạy"
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/CreateAssignmentRequest'
+ *     responses:
+ *       200:
+ *         description: "Cập nhật phân công thành công"
+ *       404:
+ *         description: "Không tìm thấy ca chạy"
+ */
 router.put('/assignments/:id', authMiddleware, roleMiddleware('ADMIN'), dispatchController.updateAssignment);
+
+/**
+ * @swagger
+ * /api/dispatch/assignments/{id}:
+ *   delete:
+ *     summary: "(Admin) Hủy ca chạy và đồng bộ hủy chuyến tương ứng"
+ *     tags: [Dispatch]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: "ID ca chạy"
+ *     responses:
+ *       200:
+ *         description: "Đã hủy ca chạy thành công"
+ *       404:
+ *         description: "Không tìm thấy ca chạy"
+ */
 router.delete('/assignments/:id', authMiddleware, roleMiddleware('ADMIN'), dispatchController.cancelAssignment);
 
 /**

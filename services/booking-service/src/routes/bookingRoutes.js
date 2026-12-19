@@ -31,8 +31,61 @@ const { authMiddleware, optionalAuthMiddleware, internalOrAdminMiddleware } = re
  *         description: "Ghế đã có người đặt hoặc đang bị khóa"
  */
 // Admin Dashboard: danh sách đặt vé, 5 đơn gần nhất và hoàn tiền hàng loạt theo chuyến đã hủy
+/**
+ * @swagger
+ * /api/bookings/admin/bookings:
+ *   get:
+ *     summary: "(Admin) Lấy toàn bộ danh sách đơn đặt vé kèm trạng thái chuyến"
+ *     tags: [Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "Danh sách tất cả đơn đặt vé"
+ *       403:
+ *         description: "Chỉ Admin mới có quyền truy cập"
+ */
 router.get('/admin/bookings', authMiddleware, roleMiddleware('ADMIN'), adminBookingController.getAdminBookings);
+
+/**
+ * @swagger
+ * /api/bookings/admin/bookings/recent:
+ *   get:
+ *     summary: "(Admin) Lấy 5 đơn đặt vé gần nhất cho trang tổng quan"
+ *     tags: [Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "Danh sách đơn đặt vé gần nhất"
+ *       403:
+ *         description: "Chỉ Admin mới có quyền truy cập"
+ */
 router.get('/admin/bookings/recent', authMiddleware, roleMiddleware('ADMIN'), adminBookingController.getRecentAdminBookings);
+
+/**
+ * @swagger
+ * /api/bookings/admin/trips/{tripId}/cancel-all:
+ *   post:
+ *     summary: "(Admin) Hủy và hoàn tiền 100% hàng loạt tất cả đơn còn hiệu lực của chuyến đã hủy"
+ *     tags: [Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: tripId
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: "ID chuyến xe đã bị hủy"
+ *     responses:
+ *       200:
+ *         description: "Tổng hợp kết quả hủy vé, hoàn tiền, thu hồi điểm và gửi email"
+ *       400:
+ *         description: "Chuyến xe chưa ở trạng thái CANCELLED"
+ *       403:
+ *         description: "Chỉ Admin mới có quyền truy cập"
+ */
 router.post('/admin/trips/:tripId/cancel-all', authMiddleware, roleMiddleware('ADMIN'), bookingController.cancelTripBookingsBulk);
 
 router.post('/hold-seats', bookingController.holdSeats);

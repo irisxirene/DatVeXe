@@ -3,6 +3,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const rateLimit = require("express-rate-limit");
+const swaggerUi = require("swagger-ui-express");
 const { createProxyMiddleware } = require("http-proxy-middleware");
 require("dotenv").config();
 
@@ -163,18 +164,93 @@ for (const service of SERVICE_ROUTES) {
   );
 }
 
-// 6. Trang chủ & Swagger Hub
+// 6. Trang chủ & Unified Swagger Hub (1 link cho cả 8 Microservices)
+app.get("/api-docs/specs/:serviceName", async (req, res) => {
+  const service = SERVICE_ROUTES.find(
+    (s) => s.name === req.params.serviceName,
+  );
+  if (!service) {
+    return res.status(404).json({
+      success: false,
+      message: `Không tìm thấy service '${req.params.serviceName}'`,
+    });
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const resp = await fetch(`${service.target}/api-docs.json`, {
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      return res.status(502).json({
+        success: false,
+        service: service.name,
+        message: `Không tải được Swagger spec từ ${service.name} (HTTP ${resp.status})`,
+      });
+    }
+
+    const spec = await resp.json();
+    spec.servers = [
+      { url: "/", description: "GreenC API Gateway (Origin hiện tại)" },
+    ];
+
+    if (
+      service.name === "trip-service" &&
+      spec.paths &&
+      typeof spec.paths === "object"
+    ) {
+      const rewrittenPaths = {};
+      for (const [routePath, pathItem] of Object.entries(spec.paths)) {
+        const newPath = /^\/api\/admin\/(?!reviews(?:\/|$))/.test(routePath)
+          ? routePath.replace(/^\/api\/admin\//, "/api/trips/admin/")
+          : routePath;
+        rewrittenPaths[newPath] = pathItem;
+      }
+      spec.paths = rewrittenPaths;
+    }
+
+    return res.json(spec);
+  } catch (err) {
+    return res.status(502).json({
+      success: false,
+      service: service.name,
+      message: `Dịch vụ ${service.name} hiện không phản hồi khi lấy Swagger spec: ${err.message}`,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(null, {
+    explorer: true,
+    customSiteTitle: "GreenC Microservices — Swagger Hub",
+    swaggerOptions: {
+      urls: SERVICE_ROUTES.map((service) => ({
+        url: `/api-docs/specs/${service.name}`,
+        name: `${service.name} — ${service.description}`,
+      })),
+    },
+  }),
+);
+
 app.get("/", (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get("host")}`;
   res.json({
     success: true,
     gateway: "GreenC API Gateway",
     port: PORT,
-    health_check_all: `http://localhost:${PORT}/health/all`,
+    swagger_hub: `${baseUrl}/api-docs`,
+    health_check_all: `${baseUrl}/health/all`,
     services: SERVICE_ROUTES.map((service) => ({
       name: service.name,
       routes: service.paths,
       target: service.target,
-      swagger_docs: `${service.target}/api-docs`,
+      swagger_spec: `${baseUrl}/api-docs/specs/${service.name}`,
+      swagger_direct: `${service.target}/api-docs`,
       description: service.description,
     })),
   });
@@ -255,6 +331,9 @@ app.use((req, res) => {
 app.listen(PORT, () => {
   console.log(`[api-gateway] is running on http://localhost:${PORT}`);
 
+  console.log(
+    `[api-gateway] Swagger Hub (8 Services): http://localhost:${PORT}/api-docs`,
+  );
   console.log(
     `[api-gateway] Health Check All 8 Services: http://localhost:${PORT}/health/all`,
   );

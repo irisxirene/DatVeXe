@@ -1,3 +1,4 @@
+const path = require('path');
 const swaggerJsdoc = require('swagger-jsdoc');
 
 const options = {
@@ -12,14 +13,8 @@ const options = {
       }
     },
     servers: [
-      {
-        url: 'http://localhost:5002',
-        description: 'Máy chủ phát triển Local (Direct Port)'
-      },
-      {
-        url: 'http://localhost:8000',
-        description: 'Cổng API Gateway'
-      }
+      { url: '/', description: 'Máy chủ hiện tại (Local / API Gateway / Online)' },
+      ...(process.env.API_GATEWAY_URL ? [{ url: process.env.API_GATEWAY_URL, description: 'API Gateway' }] : [])
     ],
     components: {
       securitySchemes: {
@@ -126,7 +121,7 @@ const options = {
       }
     }
   },
-  apis: ['./src/routes/*.js']
+  apis: [path.join(__dirname, '../routes/*.js').replace(/\\/g, '/')]
 };
 
 const swaggerSpec = swaggerJsdoc(options);

@@ -17,6 +17,7 @@ app.use(cors());
 app.use(express.json());
 
 // Swagger UI Documentation
+app.get("/api-docs.json", (req, res) => res.json(swaggerSpec));
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // Health check endpoint

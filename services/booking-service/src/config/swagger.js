@@ -1,3 +1,4 @@
+const path = require('path');
 const swaggerJsDoc = require('swagger-jsdoc');
 
 const swaggerOptions = {
@@ -9,10 +10,8 @@ const swaggerOptions = {
       description: 'Microservice quản lý Đặt vé, Giữ chỗ tạm thời 10 phút, Quản lý vé hành khách và Quét mã QR check-in cho tài xế.'
     },
     servers: [
-      {
-        url: 'http://localhost:5003',
-        description: 'Booking Service Local Server'
-      }
+      { url: '/', description: 'Máy chủ hiện tại (Local / API Gateway / Online)' },
+      ...(process.env.API_GATEWAY_URL ? [{ url: process.env.API_GATEWAY_URL, description: 'API Gateway' }] : [])
     ],
     components: {
       securitySchemes: {
@@ -70,7 +69,7 @@ const swaggerOptions = {
       }
     }
   },
-  apis: ['./src/routes/*.js']
+  apis: [path.join(__dirname, '../routes/*.js').replace(/\\/g, '/')]
 };
 
 module.exports = swaggerJsDoc(swaggerOptions);
