@@ -55,7 +55,8 @@ const swaggerOptions = {
                 }
               }
             },
-            session_id: { type: 'string', example: 'sess_user_991823' }
+            session_id: { type: 'string', example: 'sess_user_991823' },
+            voucher_code: { type: 'string', example: '', description: 'Mã giảm giá (không bắt buộc, mỗi đơn chỉ dùng 1 mã)' }
           }
         },
         CheckInRequest: {
