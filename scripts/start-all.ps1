@@ -54,6 +54,29 @@ function Wait-Port([int]$Port, [int]$Seconds) {
   return $false
 }
 
+# True if every package listed in package.json exists in node_modules.
+# Catches both a first run and a "git pull" that added a new package.
+function Test-Packages([string]$Dir) {
+  $pkg = Get-Content (Join-Path $Dir 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  foreach ($group in $pkg.dependencies, $pkg.devDependencies) {
+    if (-not $group) { continue }
+    foreach ($name in $group.PSObject.Properties.Name) {
+      if (-not (Test-Path (Join-Path $Dir "node_modules\$name\package.json"))) { return $false }
+    }
+  }
+  return $true
+}
+
+function Install-Packages([string]$Dir, [string]$Label) {
+  if (Test-Packages $Dir) { return }
+  Write-Host "         installing packages for $Label (first run or new packages, please wait)..."
+  Push-Location $Dir
+  & $npm install --no-audit --no-fund --loglevel=error | Out-Null
+  $exitCode = $LASTEXITCODE
+  Pop-Location
+  if ($exitCode -ne 0) { Write-Warn "npm install failed for $Label. Run it manually in: $Dir" }
+}
+
 # ---------------------------------------------------------------------
 # 1. MySQL
 # ---------------------------------------------------------------------
@@ -163,13 +186,8 @@ foreach ($svc in $Services) {
     }
   }
 
-  # Dependencies (first run only)
-  if (-not (Test-Path (Join-Path $dir 'node_modules'))) {
-    Write-Host "         installing packages for $($svc.Name) (first run, please wait)..."
-    Push-Location $dir
-    & $npm install --no-audit --no-fund --loglevel=error | Out-Null
-    Pop-Location
-  }
+  # Dependencies (first run, or package.json has new packages)
+  Install-Packages $dir $svc.Name
 
   Start-Process -FilePath $node -ArgumentList 'src/server.js' -WorkingDirectory $dir -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $LogDir "$($svc.Name).log") `
@@ -188,12 +206,7 @@ $web = Join-Path $Root 'client-web'
 if (Test-Port 5173) {
   Write-Skip 'Website already running on port 5173'
 } else {
-  if (-not (Test-Path (Join-Path $web 'node_modules'))) {
-    Write-Host '         installing website packages (first run, please wait)...'
-    Push-Location $web
-    & $npm install --no-audit --no-fund --loglevel=error | Out-Null
-    Pop-Location
-  }
+  Install-Packages $web 'client-web'
   Start-Process -FilePath $node -ArgumentList 'node_modules/vite/bin/vite.js', '--port', '5173', '--strictPort' `
     -WorkingDirectory $web -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $LogDir 'client-web.log') `

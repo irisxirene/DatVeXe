@@ -123,6 +123,8 @@ router.get(
  *   post:
  *     summary: (Nội bộ/Admin) Cộng/Trừ điểm và tự động nâng hạng hội viên
  *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -147,6 +149,10 @@ router.get(
  *     responses:
  *       200:
  *         description: Cập nhật điểm và thăng hạng thành công
+ *       401:
+ *         description: Thiếu token Admin (hoặc x-internal-key)
+ *       403:
+ *         description: Token không hợp lệ hoặc không có quyền Admin
  */
 router.post(
   "/loyalty-points",

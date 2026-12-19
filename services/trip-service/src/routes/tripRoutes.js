@@ -252,6 +252,11 @@ router.delete("/admin/buses/:id", authenticateToken, authorizeRoles("ADMIN"), tr
  *         name: trip_id
  *         schema:
  *           type: integer
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *         description: "Tìm theo tên khách, nội dung đánh giá hoặc mã chuyến"
  *     responses:
  *       200:
  *         description: "Danh sách đánh giá kèm thông tin phân trang"
@@ -291,6 +296,12 @@ router.get(
  *         schema:
  *           type: string
  *         description: "Tên tỉnh/thành phố hoặc bến đến (Ví dụ: Sa Pa)"
+ *       - in: query
+ *         name: date
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: "Ngày khởi hành, định dạng YYYY-MM-DD (sai định dạng sẽ bị bỏ qua)"
  *       - in: query
  *         name: bus_type
  *         schema:
@@ -598,7 +609,11 @@ router.delete(
  * @swagger
  * /api/driver/trips/{id}/status:
  *   patch:
- *     summary: (Tài xế/Admin) Cập nhật trạng thái chuyến xe (Xuất bến, Hoàn thành)
+ *     summary: (Nội bộ/Tài xế/Admin) Cập nhật trạng thái chuyến xe (Xuất bến, Hoàn thành)
+ *     description: "API nội bộ do dispatch-service gọi trực tiếp, không đi qua API Gateway (gọi qua cổng 8000 sẽ trả về 404)."
+ *     servers:
+ *       - url: http://localhost:5002
+ *         description: "Gọi thẳng trip-service (chỉ dùng khi chạy local)"
  *     tags: [Admin Trips]
  *     security:
  *       - bearerAuth: []
