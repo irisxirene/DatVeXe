@@ -92,8 +92,9 @@ const holdSeats = async (req, res) => {
   const MAX_RETRIES = 3;
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    const connection = await pool.getConnection();
+    let connection;
     try {
+      connection = await pool.getConnection();
       await connection.beginTransaction();
 
       // 1. Kiểm tra xem các ghế này đã được xuất vé chưa
@@ -155,7 +156,8 @@ const holdSeats = async (req, res) => {
         }
       });
     } catch (error) {
-      await connection.rollback();
+      // Mất kết nối DB thì rollback cũng lỗi -> bỏ qua để vẫn trả về lỗi cho client
+      await connection?.rollback().catch(() => {});
       const isDeadlock = error.code === 'ER_LOCK_DEADLOCK' || error.errno === 1213;
       if (isDeadlock && attempt < MAX_RETRIES) {
         await new Promise(resolve => setTimeout(resolve, 40 * attempt + Math.floor(Math.random() * 40)));
@@ -167,7 +169,7 @@ const holdSeats = async (req, res) => {
         message: 'Lỗi server khi giữ chỗ: ' + error.message
       });
     } finally {
-      connection.release();
+      connection?.release();
     }
   }
 };
@@ -225,6 +227,13 @@ const createBooking = async (req, res) => {
     return res.status(400).json({
       success: false,
       message: 'Vui lòng điền đầy đủ thông tin khách hàng, chuyến xe và danh sách ghế!'
+    });
+  }
+
+  if (seats.some((s) => typeof s?.seat_code !== 'string' || s.seat_code.trim() === '')) {
+    return res.status(400).json({
+      success: false,
+      message: 'Danh sách ghế không hợp lệ: mỗi ghế phải có seat_code!'
     });
   }
 
@@ -292,8 +301,9 @@ const createBooking = async (req, res) => {
 
   const verifiedSeatPrice = Math.round(totalAmount / seats.length);
 
-  const connection = await pool.getConnection();
+  let connection;
   try {
+    connection = await pool.getConnection();
     await connection.beginTransaction();
 
     // Kiểm tra trùng vé (không chạy DELETE toàn bảng trong transaction để tránh gap-lock deadlock)
@@ -406,14 +416,15 @@ const createBooking = async (req, res) => {
       }
     });
   } catch (error) {
-    await connection.rollback();
+    // Mất kết nối DB thì rollback cũng lỗi -> bỏ qua để vẫn trả về lỗi cho client
+    await connection?.rollback().catch(() => {});
     console.error('Lỗi khi tạo đơn đặt vé:', error);
     return res.status(500).json({
       success: false,
       message: 'Lỗi server khi đặt vé: ' + error.message
     });
   } finally {
-    connection.release();
+    connection?.release();
   }
 };
 
@@ -533,8 +544,9 @@ const getBookingDetail = async (req, res) => {
 // Thực hiện hủy 1 đơn vé + hoàn tiền + thu hồi điểm (+ gửi email nếu yêu cầu).
 // Dùng chung cho cả API hủy đơn lẻ và API hoàn tiền hàng loạt theo chuyến bị hủy.
 async function executeCancelBooking(bookingId, { actorUser = null, skipAuthCheck = false, sendRefundEmail = false } = {}) {
-  const connection = await pool.getConnection();
+  let connection;
   try {
+    connection = await pool.getConnection();
     await connection.beginTransaction();
 
     const [bookings] = await connection.execute('SELECT * FROM bookings WHERE id = ? FOR UPDATE', [bookingId]);
@@ -720,14 +732,15 @@ async function executeCancelBooking(bookingId, { actorUser = null, skipAuthCheck
       }
     };
   } catch (error) {
-    await connection.rollback();
+    // Mất kết nối DB thì rollback cũng lỗi -> bỏ qua để vẫn trả về lỗi cho client
+    await connection?.rollback().catch(() => {});
     return {
       status: 500,
       success: false,
       message: 'Lỗi khi hủy đơn đặt vé: ' + error.message
     };
   } finally {
-    connection.release();
+    connection?.release();
   }
 }
 

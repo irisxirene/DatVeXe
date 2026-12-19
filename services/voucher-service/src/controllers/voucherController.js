@@ -178,8 +178,9 @@ const applyVoucher = async (req, res) => {
     });
   }
 
-  const connection = await pool.getConnection();
+  let connection;
   try {
+    connection = await pool.getConnection();
     await connection.beginTransaction();
 
     const normalizedCode = String(code).trim().toUpperCase();
@@ -270,13 +271,14 @@ const applyVoucher = async (req, res) => {
       }
     });
   } catch (error) {
-    await connection.rollback();
+    // Mất kết nối DB thì rollback cũng lỗi -> bỏ qua để vẫn trả về lỗi cho client
+    await connection?.rollback().catch(() => {});
     return res.status(500).json({
       success: false,
       message: 'Lỗi server khi áp dụng voucher: ' + error.message
     });
   } finally {
-    connection.release();
+    connection?.release();
   }
 };
 

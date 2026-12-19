@@ -745,7 +745,8 @@ async function adminCreateBus(req, res) {
     await connection.commit();
     return res.status(201).json({ success: true, status: 'success', message: 'Thêm xe và sơ đồ ghế thành công.', bus_id: insert.insertId, total_seats: layout.total });
   } catch (error) {
-    if (connection) await connection.rollback();
+    // Mất kết nối DB thì rollback cũng lỗi -> bỏ qua để vẫn trả về lỗi cho client
+    await connection?.rollback().catch(() => {});
     const duplicate = error.code === 'ER_DUP_ENTRY';
     return res.status(duplicate ? 409 : 400).json({ success: false, status: 'error', message: duplicate ? 'Biển số xe đã tồn tại.' : error.message });
   } finally {
@@ -799,7 +800,8 @@ async function adminUpdateBus(req, res) {
     await connection.commit();
     return res.json({ success: true, status: 'success', message: 'Cập nhật xe thành công.' });
   } catch (error) {
-    if (connection) await connection.rollback();
+    // Mất kết nối DB thì rollback cũng lỗi -> bỏ qua để vẫn trả về lỗi cho client
+    await connection?.rollback().catch(() => {});
     const duplicate = error.code === 'ER_DUP_ENTRY';
     return res.status(duplicate ? 409 : 400).json({ success: false, status: 'error', message: duplicate ? 'Biển số xe đã tồn tại.' : error.message });
   } finally {

@@ -293,8 +293,9 @@ async function cancelGeneratedTrip(req, res) {
   const tripId = Number(req.params.id);
   const reason = String(req.body?.reason || 'Admin hủy chuyến').slice(0, 500);
   if (!Number.isInteger(tripId) || tripId <= 0) return res.status(400).json({ success: false, message: 'Mã chuyến không hợp lệ.' });
-  const connection = await pool.getConnection();
+  let connection;
   try {
+    connection = await pool.getConnection();
     await connection.beginTransaction();
     const [rows] = await connection.query('SELECT id, status, departure_time FROM trips WHERE id = ? AND schedule_id IS NOT NULL FOR UPDATE', [tripId]);
     if (!rows.length) { await connection.rollback(); return res.status(404).json({ success: false, message: 'Không tìm thấy chuyến được sinh từ lịch.' }); }
@@ -309,9 +310,10 @@ async function cancelGeneratedTrip(req, res) {
     await connection.commit();
     return res.json({ success: true, message: 'Đã hủy chuyến. Các chuyến khác trong lịch định kỳ vẫn được giữ nguyên.', data: { trip_id: tripId, active_bookings: Number(bookings[0]?.total || 0), booking_action_required: Number(bookings[0]?.total || 0) > 0 } });
   } catch (error) {
-    await connection.rollback();
+    // Mất kết nối DB thì rollback cũng lỗi -> bỏ qua để vẫn trả về lỗi cho client
+    await connection?.rollback().catch(() => {});
     return res.status(500).json({ success: false, message: 'Không thể hủy chuyến: ' + error.message });
-  } finally { connection.release(); }
+  } finally { connection?.release(); }
 }
 
 async function generateNow(req, res) {

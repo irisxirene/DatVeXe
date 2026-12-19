@@ -255,8 +255,9 @@ const recordEvent = async (req, res) => {
   const numSeats = Number(seats_count) || 1;
   const normalizedType = String(event_type).toUpperCase();
 
-  const connection = await pool.getConnection();
+  let connection;
   try {
+    connection = await pool.getConnection();
     await connection.beginTransaction();
 
     if (normalizedType === "BOOKING_PAID") {
@@ -310,13 +311,14 @@ const recordEvent = async (req, res) => {
       data: updatedDay[0],
     });
   } catch (error) {
-    await connection.rollback();
+    // Mất kết nối DB thì rollback cũng lỗi -> bỏ qua để vẫn trả về lỗi cho client
+    await connection?.rollback().catch(() => {});
     return res.status(500).json({
       success: false,
       message: "Lỗi server khi ghi nhận thống kê: " + error.message,
     });
   } finally {
-    connection.release();
+    connection?.release();
   }
 };
 
