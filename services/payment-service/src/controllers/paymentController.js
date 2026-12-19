@@ -144,8 +144,9 @@ const handleWebhook = async (req, res) => {
     });
   }
 
-  const connection = await pool.getConnection();
+  let connection;
   try {
+    connection = await pool.getConnection();
     await connection.beginTransaction();
 
     const [payments] = await connection.execute('SELECT * FROM payments WHERE id = ?', [payment_id]);
@@ -218,14 +219,15 @@ const handleWebhook = async (req, res) => {
       data: updated[0]
     });
   } catch (error) {
-    await connection.rollback();
+    // Mất kết nối DB thì rollback cũng lỗi -> bỏ qua để vẫn trả về lỗi cho client
+    await connection?.rollback().catch(() => {});
     console.error('Lỗi xử lý webhook:', error);
     return res.status(500).json({
       success: false,
       message: 'Lỗi server khi xử lý webhook: ' + error.message
     });
   } finally {
-    connection.release();
+    connection?.release();
   }
 };
 
@@ -272,8 +274,9 @@ const refundPayment = async (req, res) => {
     });
   }
 
-  const connection = await pool.getConnection();
+  let connection;
   try {
+    connection = await pool.getConnection();
     await connection.beginTransaction();
 
     const [payments] = payment_id
@@ -333,13 +336,14 @@ const refundPayment = async (req, res) => {
       }
     });
   } catch (error) {
-    await connection.rollback();
+    // Mất kết nối DB thì rollback cũng lỗi -> bỏ qua để vẫn trả về lỗi cho client
+    await connection?.rollback().catch(() => {});
     return res.status(500).json({
       success: false,
       message: 'Lỗi server khi hoàn tiền: ' + error.message
     });
   } finally {
-    connection.release();
+    connection?.release();
   }
 };
 
