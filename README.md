@@ -77,12 +77,46 @@ npm run dev
 
 ---
 
-## 4. Kiến trúc cổng (Ports), Database & Swagger UI
+## 4. Cách 3: Chạy bằng Docker & Đưa lên online (HTTPS) miễn phí với Cloudflare Tunnel
+
+Hệ thống đã được đóng gói sẵn **11 container** (`mysql:8.0`, 8 microservices, `api-gateway`, `client-web` kèm Nginx reverse proxy) trong `docker-compose.yml`. Lần chạy đầu sẽ tự tạo 8 database sạch từ `database/reset_newGreenC.sql` (chỉ gồm tài khoản Admin `admin@vexere.com` / `Password123@`).
+
+### Bước 1: Bật toàn bộ hệ thống bằng Docker Desktop
+```bash
+docker compose up -d --build
+```
+- **Web Khách hàng & Admin:** http://localhost:5173
+- **Cổng Tài xế:** http://localhost:5173/driver.html
+- **Swagger Hub (đủ 8 service):** http://localhost:5173/api-docs/ *(hoặc http://localhost:8000/api-docs/)*
+- **Health Check:** http://localhost:8000/health/all → `8/8 services UP`
+- **Tắt hệ thống:** `docker compose down` *(thêm `-v` nếu muốn reset sạch DB về lại chỉ còn Admin)*
+
+### Bước 2: Đưa lên link HTTPS online miễn phí để demo / test điện thoại (Cloudflare Tunnel)
+Nhờ Nginx proxy sẵn `/api/`, `/api-docs/` và `/health` về `api-gateway` trên cổng `5173`, bạn chỉ cần mở **1 tunnel duy nhất** — tự có **HTTPS** (GPS tài xế chạy ngay trên điện thoại), không lỗi CORS, không cần thuê VPS hay tạo tài khoản:
+
+1. **Cài `cloudflared` (chỉ 1 lần):**
+   - Windows: `winget install --id Cloudflare.cloudflared` *(mở lại Terminal sau khi cài)*
+   - macOS: `brew install cloudflared`
+2. **Mở đường hầm HTTPS:**
+   ```bash
+   cloudflared tunnel --url http://localhost:5173
+   ```
+3. **Chia sẻ link `https://<ten-ngau-nhien>.trycloudflare.com` vừa hiện ra:**
+   - Khách hàng & Admin: `<URL>/`
+   - Cổng Tài xế (test GPS thật): `<URL>/driver.html`
+   - Swagger Hub (8 service): `<URL>/api-docs/`
+4. **Dừng chia sẻ:** Nhấn `Ctrl + C` ở cửa sổ chạy `cloudflared`.
+
+> **Lưu ý:** Link Cloudflare Tunnel chỉ sống khi máy tính đang bật và mỗi lần mở lại sẽ đổi link mới. Chi tiết đầy đủ về cấu hình Docker, đổi cổng/mật khẩu `.env`, SMTP và VietQR xem tại `DOCKER_GUIDE.md` (local).
+
+---
+
+## 5. Kiến trúc cổng (Ports), Database & Swagger UI
 
 | Thành phần | Cổng | Database | Tài liệu API (Swagger) |
 |---|---|---|---|
 | **client-web (React + Vite)** | `5173` | — | http://localhost:5173 |
-| **api-gateway** | `8000` | — | http://localhost:8000/health/all |
+| **api-gateway** | `8000` | — | http://localhost:8000/api-docs/ *(Hub gộp 8 service)* · http://localhost:8000/health/all |
 | **user-service** | `5001` | `user_db` | http://localhost:5001/api-docs |
 | **trip-service** | `5002` | `trip_db` | http://localhost:5002/api-docs |
 | **booking-service** | `5003` | `booking_db` | http://localhost:5003/api-docs |
@@ -94,7 +128,7 @@ npm run dev
 
 ---
 
-## 5. Đường dẫn & Tài khoản test 3 vai trò
+## 6. Đường dẫn & Tài khoản test 3 vai trò
 
 - **Trang Khách hàng & Quản trị:** http://localhost:5173
 - **Cổng Tài xế (Dashboard riêng):** http://localhost:5173/driver.html
@@ -111,7 +145,7 @@ Tất cả tài khoản mẫu dùng chung mật khẩu: **`Password123@`**
 
 ---
 
-## 6. Quy tắc Git & Xử lý lỗi thường gặp
+## 7. Quy tắc Git & Xử lý lỗi thường gặp
 
 - **Quy tắc Git:** Tuyệt đối **không commit** file `.env` (chứa thông tin nhạy cảm cục bộ) và `node_modules/`. Nếu cần cấu hình tài khoản ngân hàng VietQR thật để test, chỉ sửa trong `services/payment-service/.env`.
 - **Kiểm tra hệ thống sống hay chưa:** Mở http://localhost:8000/health/all — kết quả phải là **`8/8 services UP`**.

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-const API = `${import.meta.env.VITE_API_GATEWAY_URL || "http://localhost:8000"}/api`;
+const API = `${import.meta.env.VITE_API_GATEWAY_URL ?? "http://localhost:8000"}/api`;
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500";
 const buttonClass = "rounded-xl px-3 py-2 text-sm font-semibold transition";
 const blankStation = { name: "", city: "", address: "" };

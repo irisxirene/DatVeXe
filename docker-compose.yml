@@ -1,0 +1,291 @@
+x-common-env: &common-env
+  NODE_ENV: production
+  TZ: Asia/Ho_Chi_Minh
+  DB_HOST: mysql
+  DB_PORT: 3306
+  DB_USER: root
+  DB_PASSWORD: ${DB_PASSWORD:-greenc123}
+  JWT_SECRET: ${JWT_SECRET:-EcoBusSuperSecretKey2026ServiceOrientedArch!@}
+  INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-EcoBusInternalServiceSecret2026!@}
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: greenc-mysql
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-time-zone=+07:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-greenc123}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "${MYSQL_HOST_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/reset_newGreenC.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - greenc-net
+
+  user-service:
+    build:
+      context: ./services/user-service
+    container_name: greenc-user-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      PORT: 5001
+      DB_NAME: user_db
+      JWT_EXPIRES_IN: 24h
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - greenc-net
+
+  trip-service:
+    build:
+      context: ./services/trip-service
+    container_name: greenc-trip-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      PORT: 5002
+      DB_NAME: trip_db
+      BOOKING_SERVICE_URL: http://booking-service:5003
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - greenc-net
+
+  booking-service:
+    build:
+      context: ./services/booking-service
+    container_name: greenc-booking-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      PORT: 5003
+      DB_NAME: booking_db
+      REFUND_WINDOW_MINUTES: 15
+      PENDING_EXPIRE_MINUTES: 15
+      USER_SERVICE_URL: http://user-service:5001
+      TRIP_SERVICE_URL: http://trip-service:5002
+      PAYMENT_SERVICE_URL: http://payment-service:5004
+      NOTIFICATION_SERVICE_URL: http://notification-service:5005
+      VOUCHER_SERVICE_URL: http://voucher-service:5006
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - greenc-net
+
+  payment-service:
+    build:
+      context: ./services/payment-service
+    container_name: greenc-payment-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      PORT: 5004
+      DB_NAME: payment_db
+      BOOKING_SERVICE_URL: http://booking-service:5003
+      PUBLIC_GATEWAY_URL: ${PUBLIC_GATEWAY_URL:-}
+      BANK_CODE: ${BANK_CODE:-MB}
+      BANK_NAME: ${BANK_NAME:-Ngân hàng Quân Đội (MBBank)}
+      BANK_ACCOUNT_NUMBER: ${BANK_ACCOUNT_NUMBER:-0988776655}
+      BANK_ACCOUNT_NAME: ${BANK_ACCOUNT_NAME:-CONG TY CP XE KHACH GREENC}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - greenc-net
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+    container_name: greenc-notification-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      PORT: 5005
+      DB_NAME: notification_db
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-"GreenC Ticket <no-reply@greenc.vn>"}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5005/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - greenc-net
+
+  voucher-service:
+    build:
+      context: ./services/voucher-service
+    container_name: greenc-voucher-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      PORT: 5006
+      DB_NAME: voucher_db
+      USER_SERVICE_URL: http://user-service:5001
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5006/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - greenc-net
+
+  dispatch-service:
+    build:
+      context: ./services/dispatch-service
+    container_name: greenc-dispatch-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      PORT: 5007
+      DB_NAME: dispatch_db
+      TRIP_SERVICE_URL: http://trip-service:5002
+      NOTIFICATION_SERVICE_URL: http://notification-service:5005
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5007/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - greenc-net
+
+  analytic-service:
+    build:
+      context: ./services/analytic-service
+    container_name: greenc-analytic-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      PORT: 5008
+      DB_NAME: analytic_db
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5008/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - greenc-net
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+    container_name: greenc-api-gateway
+    restart: unless-stopped
+    depends_on:
+      user-service:
+        condition: service_healthy
+      trip-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      voucher-service:
+        condition: service_healthy
+      dispatch-service:
+        condition: service_healthy
+      analytic-service:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Ho_Chi_Minh
+      PORT: 8000
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://localhost,http://localhost:8000}
+      USER_SERVICE_URL: http://user-service:5001
+      TRIP_SERVICE_URL: http://trip-service:5002
+      BOOKING_SERVICE_URL: http://booking-service:5003
+      PAYMENT_SERVICE_URL: http://payment-service:5004
+      NOTIFICATION_SERVICE_URL: http://notification-service:5005
+      VOUCHER_SERVICE_URL: http://voucher-service:5006
+      DISPATCH_SERVICE_URL: http://dispatch-service:5007
+      ANALYTIC_SERVICE_URL: http://analytic-service:5008
+    ports:
+      - "${GATEWAY_HOST_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - greenc-net
+
+  client-web:
+    build:
+      context: ./client-web
+      args:
+        VITE_API_GATEWAY_URL: ""
+    container_name: greenc-client-web
+    restart: unless-stopped
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    ports:
+      - "${WEB_HOST_PORT:-5173}:80"
+    networks:
+      - greenc-net
+
+volumes:
+  mysql_data:
+
+networks:
+  greenc-net:
+    driver: bridge

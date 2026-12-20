@@ -105,7 +105,10 @@ const initiatePayment = async (req, res) => {
         qr_code_image_url: vietQrUrl
       };
       if (payment_method === 'VNPAY' || payment_method === 'MOMO') {
-        paymentDetails.gateway_url = `http://localhost:5004/api/payments/mock-gateway?payment_id=${paymentId}&booking_code=${booking_code}&amount=${amount}&method=${payment_method}`;
+        const publicGatewayUrl = process.env.PUBLIC_GATEWAY_URL !== undefined
+          ? process.env.PUBLIC_GATEWAY_URL.replace(/\/$/, '')
+          : 'http://localhost:5004';
+        paymentDetails.gateway_url = `${publicGatewayUrl}/api/payments/mock-gateway?payment_id=${paymentId}&booking_code=${booking_code}&amount=${amount}&method=${payment_method}`;
       }
     } else if (payment_method === 'CASH') {
       paymentDetails.note = 'Quý khách vui lòng thanh toán trực tiếp tại quầy vé bến xe hoặc khi lên xe cho phụ xe.';

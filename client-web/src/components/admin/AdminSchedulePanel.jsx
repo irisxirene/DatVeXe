@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminDispatchPanel from './AdminDispatchPanel';
 import { CalendarClock, RefreshCw, Plus, PauseCircle, PlayCircle, Clock3, BusFront, UserRoundCheck, Info } from 'lucide-react';
 
-const API = import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:8000';
+const API = import.meta.env.VITE_API_GATEWAY_URL ?? 'http://localhost:8000';
 const WEEKDAYS = [
   { value: 1, label: 'T2' }, { value: 2, label: 'T3' }, { value: 3, label: 'T4' },
   { value: 4, label: 'T5' }, { value: 5, label: 'T6' }, { value: 6, label: 'T7' }, { value: 0, label: 'CN' },

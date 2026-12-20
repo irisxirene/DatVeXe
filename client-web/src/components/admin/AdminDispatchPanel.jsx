@@ -13,7 +13,7 @@ import {
 import { toLocalDateString } from "../../utils/date";
 
 const API_GATEWAY =
-  import.meta.env.VITE_API_GATEWAY_URL || "http://localhost:8000";
+  import.meta.env.VITE_API_GATEWAY_URL ?? "http://localhost:8000";
 
 const STATUS_CONFIG = {
   ASSIGNED: {
