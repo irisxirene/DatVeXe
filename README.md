@@ -35,7 +35,7 @@ cd DatVeXe
   ```
 - Script sẽ tự động thực hiện toàn bộ:
   1. Khởi động **MySQL** (nếu chưa chạy).
-  2. Kiểm tra và tự tạo **8 database** từ `database/01_*.sql` → `08_*.sql` nếu máy chưa có *(không đè dữ liệu cũ nếu DB đã tồn tại)*.
+  2. Kiểm tra và tự tạo **8 database sạch** (chỉ gồm tài khoản Admin `admin@vexere.com` / `Password123@`) từ `database/reset_newGreenC.sql` nếu máy chưa có DB *(không đè dữ liệu cũ nếu DB đã tồn tại)*.
   3. Tự tạo file `.env` từ `.env.example` (kèm đồng bộ `JWT_SECRET` và `INTERNAL_SERVICE_KEY`) nếu thiếu.
   4. Tự chạy `npm install` cho các service/frontend chưa có `node_modules`.
   5. Bật đủ **9 backend services** (`5001–5008`, `8000`) + **Vite frontend** (`5173`), kiểm tra `/health/all` (**8/8 services UP**) và tự mở trình duyệt.

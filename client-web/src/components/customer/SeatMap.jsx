@@ -36,7 +36,7 @@ export default function SeatMap({ trip, selectedSeats, onToggleSeat, onProceed }
       .map((seat) => ({
         code: seat.seat_code,
         floor: Number(seat.floor_number),
-        type: seat.seat_type === "VIP" ? "VIP" : (isSeatBus ? "GHẾ TIÊU CHUẨN" : "GIƯỜNG TIÊU CHUẨN"),
+        type: seat.seat_type === "VIP" ? "VIP" : "Tiêu chuẩn",
         isBooked: Boolean(seat.is_booked),
       })),
   }));
@@ -80,7 +80,7 @@ export default function SeatMap({ trip, selectedSeats, onToggleSeat, onProceed }
           </div>
 
           {/* Mô phỏng khung xe */}
-          <div className="max-w-md mx-auto bg-slate-50 border-2 border-dashed border-slate-200 rounded-3xl p-6 relative">
+          <div className="max-w-xl mx-auto bg-slate-50 border-2 border-dashed border-slate-200 rounded-3xl p-4 sm:p-6 relative">
             
             {/* Đầu xe & Vô lăng */}
             <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-200 text-slate-400">
@@ -115,7 +115,7 @@ export default function SeatMap({ trip, selectedSeats, onToggleSeat, onProceed }
                   })}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
                   {seatsByPosition.map((row) => (
                     <div key={row.position} className="min-w-0 space-y-2">
                       <p className="text-center text-[10px] font-bold uppercase text-slate-400">
@@ -225,7 +225,7 @@ export default function SeatMap({ trip, selectedSeats, onToggleSeat, onProceed }
         type="button"
         disabled={isBooked}
         onClick={() => onToggleSeat(seat.code)}
-        className={`${isSeatBus ? "min-h-14 flex-col justify-center gap-1 px-1 py-2" : "h-16 justify-between px-3"} rounded-xl flex items-center transition-all relative border-2 ${
+        className={`w-full ${isSeatBus ? "min-h-14 flex-col justify-center gap-1 px-1 py-2" : "min-h-[68px] py-2 px-2.5 justify-between gap-1.5"} rounded-xl flex items-center transition-all relative border-2 ${
           isBooked
             ? "bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed opacity-60"
             : isSelected
@@ -233,21 +233,21 @@ export default function SeatMap({ trip, selectedSeats, onToggleSeat, onProceed }
             : "bg-white hover:bg-emerald-50/80 border-slate-200 hover:border-brand-400 text-slate-700 cursor-pointer shadow-sm hover:scale-[1.02]"
         }`}
       >
-        <div className={`${isSeatBus ? "flex-col gap-1" : "flex-row gap-2"} flex items-center`}>
-          <Armchair className={`w-6 h-6 ${isSelected ? "text-white" : isBooked ? "text-slate-400" : isLimousine ? "text-amber-600" : "text-brand-600"}`} />
-          <div className="text-left">
+        <div className={`${isSeatBus ? "flex-col gap-1" : "flex-row gap-2 min-w-0 flex-1"} flex items-center`}>
+          <Armchair className={`w-5 h-5 shrink-0 ${isSelected ? "text-white" : isBooked ? "text-slate-400" : isLimousine ? "text-amber-600" : "text-brand-600"}`} />
+          <div className={isSeatBus ? "text-center min-w-0" : "text-left min-w-0"}>
             <span className="font-extrabold text-sm block leading-none">{seat.code}</span>
-            <span className="text-[10px] opacity-80">{seat.type}</span>
+            <span className="block text-[10px] leading-tight opacity-80 truncate">{seat.type}</span>
           </div>
         </div>
 
         {isSelected && (
-          <span className="w-5 h-5 rounded-full bg-white text-brand-700 flex items-center justify-center">
+          <span className="w-5 h-5 shrink-0 rounded-full bg-white text-brand-700 flex items-center justify-center">
             <Check className="w-3.5 h-3.5 stroke-[3]" />
           </span>
         )}
         {isBooked && (
-          <span className="text-[10px] font-bold text-slate-500">Đã bán</span>
+          <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-slate-500">Đã bán</span>
         )}
       </button>
     );

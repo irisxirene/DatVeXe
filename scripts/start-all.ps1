@@ -135,15 +135,33 @@ if (-not $mysqlClient -or -not (Test-Path $mysqlClient)) {
     exit 1
   }
 
-  Get-ChildItem (Join-Path $Root 'database') -Filter '*.sql' | Where-Object { $_.Name -match '^0[1-8]_' } | Sort-Object Name | ForEach-Object {
-    $dbName = $_.BaseName -replace '^\d+_', ''
-    if ($existing -contains $dbName) {
-      Write-Skip "$dbName already exists"
+  $projectDbs = @('user_db', 'trip_db', 'booking_db', 'payment_db', 'notification_db', 'voucher_db', 'dispatch_db', 'analytic_db')
+  $presentDbs = @($projectDbs | Where-Object { $existing -contains $_ })
+  $cleanInitSql = Join-Path $Root 'database\reset_newGreenC.sql'
+
+  if ($presentDbs.Count -eq 0 -and (Test-Path $cleanInitSql)) {
+    # Fresh install: match Docker by initializing all 8 clean databases (Admin account only)
+    $sqlSourcePath = $cleanInitSql -replace '\\', '/'
+    & $mysqlClient @mysqlArgs "--execute=source `"$sqlSourcePath`""
+    if ($LASTEXITCODE -eq 0) {
+      Write-Ok 'Initialized 8 clean databases from reset_newGreenC.sql (Admin: admin@vexere.com / Password123@)'
     } else {
-      $sqlSourcePath = $_.FullName -replace '\\', '/'
-      & $mysqlClient @mysqlArgs "--execute=source `"$sqlSourcePath`""
-      if ($LASTEXITCODE -eq 0) { Write-Ok "$dbName created from $($_.Name)" }
-      else { Write-Fail "$dbName - import of $($_.Name) failed" }
+      Write-Fail 'Failed to import database\reset_newGreenC.sql'
+    }
+  } elseif ($presentDbs.Count -eq $projectDbs.Count) {
+    Write-Skip 'All 8 project databases already exist (existing data kept)'
+  } else {
+    Write-Warn 'Only some project databases exist; keeping existing ones and creating missing DBs from 01-08 SQL. Run database\reset_newGreenC.sql manually for a full clean reset.'
+    Get-ChildItem (Join-Path $Root 'database') -Filter '*.sql' | Where-Object { $_.Name -match '^0[1-8]_' } | Sort-Object Name | ForEach-Object {
+      $dbName = $_.BaseName -replace '^\d+_', ''
+      if ($existing -contains $dbName) {
+        Write-Skip "$dbName already exists"
+      } else {
+        $sqlSourcePath = $_.FullName -replace '\\', '/'
+        & $mysqlClient @mysqlArgs "--execute=source `"$sqlSourcePath`""
+        if ($LASTEXITCODE -eq 0) { Write-Ok "$dbName created from $($_.Name)" }
+        else { Write-Fail "$dbName - import of $($_.Name) failed" }
+      }
     }
   }
 }
