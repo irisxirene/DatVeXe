@@ -553,8 +553,9 @@ async function adminUpdateUserStatus(req, res) {
   }
 }
 
-// 10. [DELETE] /api/users/admin/users/:id - Xóa mềm tài khoản
+// 10. [DELETE] /api/users/admin/users/:id - Xóa mềm tài khoản và giải phóng Email / SĐT / GPLX
 async function adminDeleteUser(req, res) {
+  let connection;
   try {
     const userId = Number(req.params.id);
     const currentAdminId = Number(req.user.id);
@@ -575,15 +576,19 @@ async function adminDeleteUser(req, res) {
       });
     }
 
-    const [rows] = await pool.query(
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    const [rows] = await connection.query(
       `SELECT id, role_id
        FROM users
        WHERE id = ? AND deleted_at IS NULL
-       LIMIT 1`,
+       LIMIT 1 FOR UPDATE`,
       [userId],
     );
 
     if (!rows.length) {
+      await connection.rollback();
       return res.status(404).json({
         status: "error",
         success: false,
@@ -592,6 +597,7 @@ async function adminDeleteUser(req, res) {
     }
 
     if (Number(rows[0].role_id) === 1) {
+      await connection.rollback();
       return res.status(403).json({
         status: "error",
         success: false,
@@ -599,33 +605,50 @@ async function adminDeleteUser(req, res) {
       });
     }
 
-    await pool.query(
+    // Giải phóng các trường UNIQUE (email, phone, license_number) để có thể đăng ký/tạo lại
+    const suffix = `${userId}_${Date.now().toString(36)}`;
+    const archivedEmail = `deleted_${suffix}@deleted.local`;
+    const archivedPhone = `del_${suffix}`;
+
+    await connection.query(
       `UPDATE users
-       SET deleted_at = NOW(), is_active = FALSE
+       SET deleted_at = NOW(), is_active = FALSE, email = ?, phone = ?
        WHERE id = ? AND deleted_at IS NULL`,
-      [userId],
+      [archivedEmail, archivedPhone, userId],
     );
+
+    await connection.query(
+      `UPDATE driver_profiles
+       SET license_number = ?, status = 'INACTIVE'
+       WHERE user_id = ?`,
+      [`DEL_${suffix}`, userId],
+    );
+
+    await connection.commit();
 
     return res.json({
       status: "success",
       success: true,
-      message: "Xóa tài khoản thành công.",
+      message: "Xóa tài khoản thành công. Email, số điện thoại và GPLX (nếu có) đã được giải phóng.",
       user: { id: userId },
     });
   } catch (error) {
+    await connection?.rollback().catch(() => {});
     console.error("adminDeleteUser:", error);
     return res.status(500).json({
       status: "error",
       success: false,
       message: "Không thể xóa tài khoản.",
     });
+  } finally {
+    connection?.release();
   }
 }
 
 
 async function adminUpdateUser(req, res) {
   const id = Number(req.params.id);
-  const { full_name, email, phone, membership_tier, loyalty_points } = req.body || {};
+  const { full_name, email, phone, membership_tier, loyalty_points, new_password } = req.body || {};
   const normalizedPhone = String(phone || "").trim();
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const allowedTiers = ["BRONZE", "SILVER", "GOLD"];
@@ -639,17 +662,35 @@ async function adminUpdateUser(req, res) {
     return res.status(400).json({ success: false, message: "Thông tin tài khoản, hạng hội viên hoặc điểm tích lũy không hợp lệ." });
   }
 
+  let passwordHash = null;
+  if (new_password !== undefined && new_password !== null && String(new_password) !== "") {
+    const rawPassword = String(new_password);
+    if (rawPassword.length < 6) {
+      return res.status(400).json({ success: false, message: "Mật khẩu mới phải có độ dài tối thiểu 6 ký tự." });
+    }
+    const salt = await bcrypt.genSalt(10);
+    passwordHash = await bcrypt.hash(rawPassword, salt);
+  }
+
   try {
     const [existing] = await pool.query(
       "SELECT id, loyalty_points FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1", [id]
     );
     if (!existing.length) return res.status(404).json({ success: false, message: "Không tìm thấy tài khoản hoặc tài khoản đã xóa." });
 
-    await pool.query(
-      `UPDATE users SET full_name = ?, email = ?, phone = ?, membership_tier = ?, loyalty_points = ?
-       WHERE id = ? AND deleted_at IS NULL`,
-      [String(full_name).trim(), normalizedEmail, normalizedPhone, String(membership_tier).toUpperCase(), points, id]
-    );
+    if (passwordHash) {
+      await pool.query(
+        `UPDATE users SET full_name = ?, email = ?, phone = ?, membership_tier = ?, loyalty_points = ?, password_hash = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        [String(full_name).trim(), normalizedEmail, normalizedPhone, String(membership_tier).toUpperCase(), points, passwordHash, id]
+      );
+    } else {
+      await pool.query(
+        `UPDATE users SET full_name = ?, email = ?, phone = ?, membership_tier = ?, loyalty_points = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        [String(full_name).trim(), normalizedEmail, normalizedPhone, String(membership_tier).toUpperCase(), points, id]
+      );
+    }
 
     const previousPoints = Number(existing[0].loyalty_points || 0);
     const pointDelta = points - previousPoints;
@@ -662,8 +703,17 @@ async function adminUpdateUser(req, res) {
     }
 
     return res.json({
-      success: true, status: "success", message: "Đã cập nhật tài khoản và thông tin hội viên.",
-      data: { id, membership_tier: String(membership_tier).toUpperCase(), loyalty_points: points }
+      success: true,
+      status: "success",
+      message: passwordHash
+        ? "Đã cập nhật tài khoản, hạng hội viên và đặt lại mật khẩu mới."
+        : "Đã cập nhật tài khoản và thông tin hội viên.",
+      data: {
+        id,
+        membership_tier: String(membership_tier).toUpperCase(),
+        loyalty_points: points,
+        password_updated: Boolean(passwordHash)
+      }
     });
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ success: false, message: "Email hoặc số điện thoại đã được tài khoản khác sử dụng." });

@@ -36,11 +36,11 @@ import TripReviewsModal from "./components/customer/TripReviewsModal";
 
 import { POPULAR_ROUTES } from "./data/mockData";
 import {
-  Bus,
-  CheckCircle2,
+  QrCode,
+  MapPinned,
+  Gift,
   ArrowRight,
   Filter,
-  ShieldCheck,
   ArrowUpDown,
   Sun,
   Moon,
@@ -754,45 +754,45 @@ export default function App() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-start gap-4">
                     <div className="w-12 h-12 rounded-xl bg-emerald-50 text-brand-600 flex items-center justify-center shrink-0">
-                      <Bus className="w-6 h-6" />
+                      <QrCode className="w-6 h-6" />
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-900 text-sm">
-                        Tài Khoản Hội Viên
+                        Đặt Vé & Quét QR Tức Thì
                       </h4>
                       <p className="text-xs text-slate-500 mt-1">
-                        Đăng ký tài khoản dễ dàng, lưu lịch sử đặt vé và nhận vé
-                        điện tử tức thì.
+                        Chọn ghế trực quan theo sơ đồ xe, thanh toán VietQR nhanh
+                        chóng và nhận vé điện tử kèm mã QR qua email.
                       </p>
                     </div>
                   </div>
 
                   <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-start gap-4">
                     <div className="w-12 h-12 rounded-xl bg-emerald-50 text-brand-600 flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="w-6 h-6" />
+                      <MapPinned className="w-6 h-6" />
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-900 text-sm">
-                        Menu "Vé Của Tôi"
+                        Theo Dõi Hành Trình Trực Tiếp
                       </h4>
                       <p className="text-xs text-slate-500 mt-1">
-                        Quản lý toàn bộ vé đã mua, xem lại lịch trình và mã QR
-                        soát vé mọi lúc mọi nơi.
+                        Xem vị trí xe theo thời gian thực trên bản đồ GPS, cập
+                        nhật trạm dừng nghỉ và thời gian dự kiến đến bến.
                       </p>
                     </div>
                   </div>
 
                   <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-start gap-4">
                     <div className="w-12 h-12 rounded-xl bg-emerald-50 text-brand-600 flex items-center justify-center shrink-0">
-                      <ShieldCheck className="w-6 h-6" />
+                      <Gift className="w-6 h-6" />
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-900 text-sm">
-                        Chế Độ Tài Xế Tiện Lợi
+                        Tích Điểm & Ưu Đãi Hội Viên
                       </h4>
                       <p className="text-xs text-slate-500 mt-1">
-                        Tài xế đăng nhập trực tiếp trên cùng giao diện để soát
-                        vé QR của hành khách.
+                        Tích lũy điểm thưởng sau mỗi chuyến đi, nâng hạng thành
+                        viên và đổi mã giảm giá trực tiếp khi đặt vé.
                       </p>
                     </div>
                   </div>
@@ -965,7 +965,7 @@ export default function App() {
       />
 
       {/* Footer */}
-      <footer className="bg-brand-950 text-slate-400 py-10 border-t border-brand-900 text-xs">
+      <footer className="bg-brand-950 text-emerald-100/75 py-10 border-t border-brand-900 text-xs">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <img
@@ -974,13 +974,13 @@ export default function App() {
               className="w-8 h-8 rounded-lg object-cover shadow-xs"
             />
             <span className="text-white font-extrabold text-sm tracking-tight">
-              GreenC System
+              GreenC
             </span>
-            <span className="text-slate-500">
-              | Đồ án Kiến trúc hướng dịch vụ (SOSD)
+            <span className="text-emerald-200/75">
+              | Hệ thống đặt vé xe khách trực tuyến
             </span>
           </div>
-          <p>© 2026 GreenC. Nhóm phát triển Microservices & React.</p>
+          <p>© 2026 GreenC · Đồ án môn Phát triển phần mềm hướng dịch vụ</p>
         </div>
       </footer>
     </div>

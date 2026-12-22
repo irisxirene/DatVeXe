@@ -222,6 +222,11 @@ router.get(
  *                 type: integer
  *                 minimum: 0
  *                 example: 500
+ *               new_password:
+ *                 type: string
+ *                 minLength: 6
+ *                 description: "Mật khẩu mới (tùy chọn — bỏ trống nếu giữ nguyên mật khẩu hiện tại)"
+ *                 example: NewPass123@
  *     responses:
  *       200:
  *         description: "Cập nhật thông tin tài khoản thành công"
@@ -281,7 +286,7 @@ router.patch(
  * @swagger
  * /api/users/admin/users/{id}:
  *   delete:
- *     summary: "(Admin) Xóa mềm tài khoản người dùng"
+ *     summary: "(Admin) Xóa mềm tài khoản người dùng (giải phóng email, SĐT và GPLX)"
  *     tags: [Users]
  *     security:
  *       - bearerAuth: []

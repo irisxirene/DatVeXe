@@ -18,6 +18,8 @@ import {
   ArrowUpRight,
   ShieldCheck,
   Star,
+  Eye,
+  EyeOff,
   X,
 } from "lucide-react";
 
@@ -144,6 +146,7 @@ export default function AdminDashboard({
   const [updatingUserId, setUpdatingUserId] = useState(null);
   const [deletingUserId, setDeletingUserId] = useState(null);
   const [editingUser, setEditingUser] = useState(null);
+  const [showEditPassword, setShowEditPassword] = useState(false);
   const [savingUser, setSavingUser] = useState(false);
   const [editUserError, setEditUserError] = useState("");
   const [showCreateDriver, setShowCreateDriver] = useState(false);
@@ -1422,16 +1425,31 @@ export default function AdminDashboard({
   const saveEditedUser = async (event) => {
     event.preventDefault();
     if (!editingUser || !authToken) return;
+    const nextPassword = editingUser.new_password || "";
+    if (nextPassword && nextPassword.length < 6) {
+      setEditUserError("Mật khẩu mới phải có độ dài tối thiểu 6 ký tự.");
+      return;
+    }
     setSavingUser(true); setEditUserError("");
     try {
+      const payload = {
+        full_name: editingUser.full_name,
+        email: editingUser.email,
+        phone: editingUser.phone,
+        membership_tier: editingUser.membership_tier,
+        loyalty_points: Number(editingUser.loyalty_points),
+        ...(nextPassword ? { new_password: nextPassword } : {}),
+      };
       const response = await fetch(`${API_GATEWAY}/api/users/admin/users/${editingUser.id}`, {
         method: "PUT", headers: { Authorization: `Bearer ${authToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ full_name: editingUser.full_name, email: editingUser.email, phone: editingUser.phone, membership_tier: editingUser.membership_tier, loyalty_points: Number(editingUser.loyalty_points) }),
+        body: JSON.stringify(payload),
       });
       const data = await response.json();
       if (!response.ok || data.success === false) throw new Error(data.message || "Không thể cập nhật tài khoản.");
       setUsers(items => items.map(u => u.id === editingUser.id ? { ...u, name: editingUser.full_name.trim(), email: editingUser.email.trim(), phone: editingUser.phone.trim(), membership_tier: data.data?.membership_tier || editingUser.membership_tier, loyalty_points: Number(data.data?.loyalty_points ?? editingUser.loyalty_points) } : u));
-      setEditingUser(null); setNotice("Đã cập nhật thông tin và hạng hội viên.");
+      setEditingUser(null);
+      setShowEditPassword(false);
+      setNotice(data.message || "Đã cập nhật thông tin và hạng hội viên.");
     } catch (error) { setEditUserError(error.message || "Không thể cập nhật tài khoản."); }
     finally { setSavingUser(false); }
   };
@@ -2521,7 +2539,7 @@ export default function AdminDashboard({
 
                           <td className="px-5 py-4">
                             <div className="flex flex-wrap gap-2">
-                              <button type="button" onClick={() => { setEditUserError(""); setEditingUser({ id:u.id, full_name:u.name||"", email:u.email||"", phone:u.phone||"", membership_tier:u.membership_tier||"BRONZE", loyalty_points:Number(u.loyalty_points||0) }); }} className="rounded-lg border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-50">Sửa</button>
+                              <button type="button" onClick={() => { setEditUserError(""); setShowEditPassword(false); setEditingUser({ id:u.id, full_name:u.name||"", email:u.email||"", phone:u.phone||"", membership_tier:u.membership_tier||"BRONZE", loyalty_points:Number(u.loyalty_points||0), new_password:"" }); }} className="rounded-lg border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-50">Sửa</button>
                               <button
                                 type="button"
                                 disabled={
@@ -2758,6 +2776,30 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                   <label className="text-sm font-semibold text-slate-600">Số điện thoại<input required value={editingUser.phone} onChange={e=>setEditingUser({...editingUser,phone:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal text-slate-900"/></label>
                   <label className="text-sm font-semibold text-slate-600">Hạng hội viên<select value={editingUser.membership_tier} onChange={e=>setEditingUser({...editingUser,membership_tier:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal text-slate-900"><option value="BRONZE">Đồng (BRONZE)</option><option value="SILVER">Bạc (SILVER)</option><option value="GOLD">Vàng (GOLD)</option></select></label>
                   <label className="text-sm font-semibold text-slate-600 sm:col-span-2">Điểm tích lũy<input required type="number" min="0" step="1" value={editingUser.loyalty_points} onChange={e=>setEditingUser({...editingUser,loyalty_points:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal text-slate-900"/></label>
+                  <label className="text-sm font-semibold text-slate-600 sm:col-span-2">
+                    Đặt lại mật khẩu mới (tùy chọn)
+                    <div className="relative mt-1">
+                      <input
+                        type={showEditPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        value={editingUser.new_password || ""}
+                        onChange={e=>setEditingUser({...editingUser,new_password:e.target.value})}
+                        placeholder="Để trống nếu giữ nguyên mật khẩu hiện tại (tối thiểu 6 ký tự)"
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 pr-11 font-normal text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowEditPassword(v => !v)}
+                        aria-label={showEditPassword ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                      >
+                        {showEditPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <span className="mt-1 block text-xs font-normal text-slate-400">
+                      Vì lý do bảo mật, mật khẩu cũ được mã hóa một chiều (bcrypt) nên không thể xem lại.
+                    </span>
+                  </label>
                 </div>
                 <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={()=>setEditingUser(null)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600">Hủy</button><button disabled={savingUser} className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">{savingUser?"Đang lưu...":"Lưu thay đổi"}</button></div>
               </form>
